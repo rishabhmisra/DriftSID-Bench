@@ -6,7 +6,8 @@ language:
 task_categories:
   - tabular-classification
   - feature-extraction
-  - zero-shot-retrieval
+  - text-ranking
+  - text-retrieval
 tags:
   - recommender-systems
   - generative-recommendation
