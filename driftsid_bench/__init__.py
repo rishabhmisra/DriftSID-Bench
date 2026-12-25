@@ -8,7 +8,7 @@ from .loader import (
     evaluate_predictions,
 )
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __all__ = [
     "DOMAINS",
     "load_domain",

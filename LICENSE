@@ -34,7 +34,9 @@ Upstream Source Attributions (100% Permissive):
 - Fashion domain: Derived from RentTheRunway Clothing Fit Dataset
   (Misra, Wan & McAuley, RecSys 2018), licensed under CC BY 4.0.
 - Media domain: Derived from IMDb Spoiler / Movie Reviews Dataset
-  (Misra, 2019), licensed under CC BY 4.0.
+  (Misra, 2019), licensed under CC BY 4.0 (downstream users should also
+  respect upstream IMDb non-commercial academic/research metadata terms
+  where applicable).
 - Knowledge domain: Derived from OpenAlex Scholarly Metadata Graph
   (Priem et al., 2022; 2019-2026 Artificial Intelligence subfield),
   released into the public domain under CC0-1.0.

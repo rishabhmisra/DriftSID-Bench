@@ -3,22 +3,48 @@ import json
 import math
 import os
 from collections import defaultdict
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional
 import numpy as np
 import pandas as pd
 
 DOMAINS = ("fashion", "media", "knowledge")
-DEFAULT_DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+VALID_TOKENIZERS = ("rq_kmeans", "rq_vae", "srq_vae", "hybrid_sid")
+VALID_REGIMES = ("frozenT4", "refitT8")
+HF_REPO_ID = "rishabhmisra/driftsid-bench"
+_LOCAL_REPO_DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 
 
-def load_benchmark_summary(data_dir: str = DEFAULT_DATA_DIR) -> dict:
-    with open(os.path.join(data_dir, "benchmark_summary.json"), "r", encoding="utf-8") as f:
+def resolve_data_dir(data_dir: Optional[str] = None) -> str:
+    """Resolve local data directory or automatically download from Hugging Face Hub if installed via pip."""
+    if data_dir is not None:
+        if not os.path.isdir(data_dir):
+            raise FileNotFoundError(f"Specified data_dir does not exist: {data_dir}")
+        return data_dir
+    env_dir = os.environ.get("DRIFTSID_DATA_DIR")
+    if env_dir and os.path.isdir(env_dir):
+        return env_dir
+    if os.path.isdir(_LOCAL_REPO_DATA) and os.path.exists(os.path.join(_LOCAL_REPO_DATA, "benchmark_summary.json")):
+        return _LOCAL_REPO_DATA
+    try:
+        from huggingface_hub import snapshot_download
+    except ImportError as exc:
+        raise FileNotFoundError(
+            "DriftSID-Bench local data/ directory not found and 'huggingface_hub' is not installed. "
+            "Install `pip install huggingface-hub` or set DRIFTSID_DATA_DIR=/path/to/DriftSID-Bench/data."
+        ) from exc
+    snap_root = snapshot_download(repo_id=HF_REPO_ID, repo_type="dataset", allow_patterns=["data/**"])
+    return os.path.join(snap_root, "data")
+
+
+def load_benchmark_summary(data_dir: Optional[str] = None) -> dict:
+    resolved = resolve_data_dir(data_dir)
+    with open(os.path.join(resolved, "benchmark_summary.json"), "r", encoding="utf-8") as f:
         return json.load(f)
 
 
 def load_domain(
     domain: str,
-    data_dir: str = DEFAULT_DATA_DIR,
+    data_dir: Optional[str] = None,
     tokenizer: Optional[str] = "srq_vae",
     regime: str = "frozenT4",
 ) -> dict:
@@ -27,17 +53,19 @@ def load_domain(
 
     Args:
         domain: One of 'fashion', 'media', or 'knowledge'.
-        data_dir: Path to DriftSID-Bench data directory.
-        tokenizer: Optional reference SID table ('rq_kmeans', 'rq_vae', 'srq_vae', 'hybrid_sid', or None).
+        data_dir: Optional local path to DriftSID-Bench data/ (auto-downloads from HF Hub if omitted).
+        tokenizer: Reference SID table ('rq_kmeans', 'rq_vae', 'srq_vae', 'hybrid_sid', or None).
         regime: 'frozenT4' (tokenizer frozen after T_4) or 'refitT8' (periodic refit at T_8).
-
-    Returns:
-        Dictionary containing 'items', 'interactions', 'embeddings', 'eligible_catalogs',
-        'stats', and (if requested) 'sids'.
     """
     if domain not in DOMAINS:
         raise ValueError(f"Unknown domain '{domain}'. Expected one of {DOMAINS}.")
-    d_dir = os.path.join(data_dir, domain)
+    if regime not in VALID_REGIMES:
+        raise ValueError(f"Unknown regime '{regime}'. Expected one of {VALID_REGIMES}.")
+    if tokenizer is not None and tokenizer not in VALID_TOKENIZERS:
+        raise ValueError(f"Unknown tokenizer '{tokenizer}'. Expected one of {VALID_TOKENIZERS} or None.")
+
+    resolved = resolve_data_dir(data_dir)
+    d_dir = os.path.join(resolved, domain)
     bundle = {
         "domain": domain,
         "items": pd.read_parquet(os.path.join(d_dir, "items.parquet")),
@@ -50,8 +78,9 @@ def load_domain(
         bundle["stats"] = json.load(f)
     if tokenizer is not None:
         sid_path = os.path.join(d_dir, f"sids_{tokenizer}_{regime}.parquet")
-        if os.path.exists(sid_path):
-            bundle["sids"] = pd.read_parquet(sid_path)
+        if not os.path.exists(sid_path):
+            raise FileNotFoundError(f"Expected SID table not found: {sid_path}")
+        bundle["sids"] = pd.read_parquet(sid_path)
     return bundle
 
 

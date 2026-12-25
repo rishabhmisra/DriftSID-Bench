@@ -5,14 +5,15 @@
   "items_pre_cutoff_T1_T4": 1001,
   "items_post_cutoff_T5_T12": 569,
   "interactions_total": 254424,
-  "interactions_T1_T4": 84808,
-  "interactions_T5_T12": 169616,
+  "interactions_T1_T4": 84818,
+  "interactions_T5_T12": 169606,
   "eval_cohort_counts": {
-    "day0_cold": 67568,
-    "torso": 55272,
-    "recent_warm": 37369,
-    "head_repeat": 9407
+    "day0_cold": 67426,
+    "torso": 55263,
+    "recent_warm": 37511,
+    "head_repeat": 9406
   },
   "time_min": "1998-07-28 00:00:00",
-  "time_max": "2018-01-07 00:00:00"
+  "time_max": "2018-01-07 00:00:00",
+  "zero_boundary_overlap_verified": true
 }

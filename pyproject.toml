@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "driftsid-bench"
-version = "1.0.0"
+version = "1.1.0"
 description = "DriftSID-Bench: Longitudinal Benchmark for Semantic-ID Codebook Drift, Head-vs-Cold Trade-Offs, and Generative Recommendation"
 readme = "README.md"
 license = "MIT"
@@ -14,14 +14,17 @@ dependencies = [
     "numpy>=1.26",
     "pandas>=2.1",
     "pyarrow>=14.0",
-    "scikit-learn>=1.4",
-    "scipy>=1.11",
-    "torch>=2.2",
+    "huggingface-hub>=0.23",
 ]
 
 [project.optional-dependencies]
+train = [
+    "torch>=2.2",
+    "scikit-learn>=1.4",
+    "scipy>=1.11",
+]
 embeddings = ["sentence-transformers>=3.0"]
-plots = ["matplotlib>=3.8"]
+plots = ["matplotlib>=3.8", "typst>=0.12"]
 
 [project.urls]
 Homepage = "https://rishabhmisra.github.io/datasets/driftsid-bench/"

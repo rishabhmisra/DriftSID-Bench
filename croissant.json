@@ -27,9 +27,9 @@
   },
   "@type": "sc:Dataset",
   "name": "DriftSID-Bench",
-  "description": "A 3-domain, 12-window chronological benchmark for measuring Semantic-ID codebook drift, residual orthogonality, head-item memorization vs. Day-0 cold-start retrieval, and decode latency in generative recommender systems. Strictly zero future-item leakage across 400,168 interactions, 23,019 users, and 12,312 items (57.3% post-cutoff catalog arrival).",
+  "description": "A 3-domain, 12-window chronological benchmark for measuring Semantic-ID codebook drift, scale-aware residual orthogonality, codebook-mutation breakage, head-vs-cold trade-offs, and decode latency in generative recommender systems.",
   "conformsTo": "http://mlcommons.org/croissant/1.0",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "https://creativecommons.org/licenses/by/4.0/",
   "url": "https://rishabhmisra.github.io/datasets/driftsid-bench/",
   "sameAs": [
@@ -52,103 +52,373 @@
     "Codebook Drift",
     "Cold-Start Recommendation",
     "Sequential Recommendation",
-    "RecSys Benchmark"
+    "Croissant"
   ],
   "citeAs": "@article{misra2026driftsidbench,\n  title={DriftSID-Bench: Measuring Semantic-ID Codebook Drift, Head-vs-Cold Trade-Offs, and Serving Physics in Generative Recommendation},\n  author={Misra, Rishabh},\n  year={2026},\n  url={https://rishabhmisra.github.io/datasets/driftsid-bench/}\n}",
-  "rai:dataCollection": "Compiled exclusively from 100% permissively licensed public datasets: RentTheRunway (CC BY 4.0, Misra et al. RecSys 2018), IMDb Reviews & Movie Metadata (CC BY 4.0, Misra 2019), and OpenAlex Artificial Intelligence Works 2019-2026 (CC0-1.0). Zero proprietary employer data and zero unlicensed scraped catalogs.",
-  "rai:dataPreprocessingProtocol": "Chronological 12-window quantile partitioning (T_1..T_12). All Semantic-ID tokenizers and recommenders fit strictly on T_1..T_4; launch-day item text excludes future reviews; evaluation enforces timestamp < target_timestamp and cumulative catalog masks (first_seen_window <= w).",
-  "rai:dataUseCases": "Benchmarking RQ-VAE, RQ-KMeans, SRQ-VAE/SIGER, Hybrid Collab-SID, and Multi-Token Prediction (MTP-Rank) under realistic multi-year catalog churn and topic drift.",
-  "rai:dataLimitations": "Catalog scales (1.5K-5.5K items per domain) are scaled proportionally with codebook sizes K in {16, 24} (matching industrial N/K^3 load factors of ~0.38-0.40) to enable reproducible single-GPU / Apple Silicon benchmarking; no raw user PII is included (all user IDs are pseudonymized opaque keys).",
+  "rai:dataCollection": "Compiled from permissively licensed public datasets: RentTheRunway (CC BY 4.0, Misra et al. RecSys 2018), IMDb Movie Reviews & Metadata (CC BY 4.0 academic release, Misra 2019; downstream users should respect IMDb non-commercial research terms where applicable), and OpenAlex Artificial Intelligence Works 2019-2026 (CC0-1.0).",
+  "rai:dataPreprocessingProtocol": "Timestamp-atomic 12-window chronological partitioning (max(ts in T_k) < min(ts in T_{k+1})). Fashion launch-day text excludes biometric user body types and derives strictly from intrinsic catalog attributes and held-out non-benchmark users at <= launch timestamp (0% active target-review leakage). Knowledge citations enforce strict temporal causality (cited_pub_date < citing_pub_date).",
+  "rai:dataUseCases": "Evaluating Semantic-ID tokenizers (RQ-KMeans, RQ-VAE, SRQ-VAE/SIGER, Hybrid Collab-SID), continuous dense semantic retrieval (Dense-SASRec), and generative sequential recommenders under multi-year catalog drift.",
+  "rai:dataLimitations": "1) Catalog sizes (1.5K-5.5K items/domain) pair with proportional codebooks K in {16, 24} (N/K^3 ~ 0.38-0.40) for single-GPU reproducibility rather than billion-parameter foundation checkpoints. 2) OpenAlex quarterly sampling sorts by cumulative citation count, introducing citation survivorship bias in earlier windows. 3) All user identifiers are pseudonymized keys with zero raw PII.",
   "distribution": [
     {
       "@type": "cr:FileObject",
-      "@id": "fashion_items",
+      "@id": "fashion_items_parquet",
       "name": "data/fashion/items.parquet",
-      "description": "Launch-day catalog metadata and causal first_seen_window for fashion domain.",
+      "description": "Zero-leakage launch-day catalog metadata for fashion.",
       "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/fashion/items.parquet",
       "encodingFormat": "application/vnd.apache.parquet",
-      "sha256": "f8ea1f8e804e2cd652c1a85244c9b7188115260a5b79afa92017aa5b90f35ce5",
-      "contentSize": "491925 B"
+      "sha256": "c9aa6ce8f4b3817da8088b20c20bf419ccc4ee52fc0724d5c94663869068022b",
+      "contentSize": "315238 B"
     },
     {
       "@type": "cr:FileObject",
-      "@id": "fashion_interactions",
+      "@id": "fashion_interactions_parquet",
       "name": "data/fashion/interactions.parquet",
-      "description": "Chronological 12-window user-item interactions with causal lifecycle cohort labels for fashion domain.",
+      "description": "Timestamp-atomic 12-window causal interactions for fashion.",
       "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/fashion/interactions.parquet",
       "encodingFormat": "application/vnd.apache.parquet",
-      "sha256": "cbfe3fe0c68e8c9fa195ee3a76513bd648e37d6320f0818237f20f831de1b105",
-      "contentSize": "485059 B"
+      "sha256": "8461df7edc0ab8fff1122644e9cdfed028bf6225f22fca0c975da05993ccf876",
+      "contentSize": "484967 B"
     },
     {
       "@type": "cr:FileObject",
-      "@id": "fashion_sids_srq_vae_frozenT4",
+      "@id": "fashion_eligible_catalogs_json",
+      "name": "data/fashion/eligible_catalogs.json",
+      "description": "Cumulative active catalog item masks per window for fashion.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/fashion/eligible_catalogs.json",
+      "encodingFormat": "application/json",
+      "sha256": "11ac2a6f6fadeffca43538cfb301f851ab594081d081f2b0134151e691cc9946",
+      "contentSize": "197308 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "fashion_embeddings_fp16_npy",
+      "name": "data/fashion/embeddings_fp16.npy",
+      "description": "Precomputed 384d BAAI/bge-small-en-v1.5 FP16 vectors for fashion.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/fashion/embeddings_fp16.npy",
+      "encodingFormat": "application/octet-stream",
+      "sha256": "46475d713c78e257ecf6f63c76465defb980f0fda228f6f359c325b1b64768cf",
+      "contentSize": "4222592 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "fashion_sids_rq_kmeans_frozenT4_parquet",
+      "name": "data/fashion/sids_rq_kmeans_frozenT4.parquet",
+      "description": "Reference 3-level Semantic IDs (sids_rq_kmeans_frozenT4.parquet) for fashion.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/fashion/sids_rq_kmeans_frozenT4.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "8a476c4ec3b6a0255dd5752704af540130d7462254046782825f44621b229d2c",
+      "contentSize": "102105 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "fashion_sids_rq_kmeans_refitT8_parquet",
+      "name": "data/fashion/sids_rq_kmeans_refitT8.parquet",
+      "description": "Reference 3-level Semantic IDs (sids_rq_kmeans_refitT8.parquet) for fashion.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/fashion/sids_rq_kmeans_refitT8.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "72656403adee9acff67a637c9abee4192767ea05f42469b5a9b924a92dc2ae6e",
+      "contentSize": "102111 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "fashion_sids_rq_vae_frozenT4_parquet",
+      "name": "data/fashion/sids_rq_vae_frozenT4.parquet",
+      "description": "Reference 3-level Semantic IDs (sids_rq_vae_frozenT4.parquet) for fashion.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/fashion/sids_rq_vae_frozenT4.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "b2e77ff45e73973360d8e120c188f993cc4af5063fbf591429c560156ae9b56e",
+      "contentSize": "106524 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "fashion_sids_rq_vae_refitT8_parquet",
+      "name": "data/fashion/sids_rq_vae_refitT8.parquet",
+      "description": "Reference 3-level Semantic IDs (sids_rq_vae_refitT8.parquet) for fashion.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/fashion/sids_rq_vae_refitT8.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "95e3acb9fdff449cce3b128114129bea265b02141a576499f0484f3436f9a643",
+      "contentSize": "106239 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "fashion_sids_srq_vae_frozenT4_parquet",
       "name": "data/fashion/sids_srq_vae_frozenT4.parquet",
-      "description": "Reference SRQ-VAE (SIGER) Semantic IDs frozen at T4 for fashion domain.",
+      "description": "Reference 3-level Semantic IDs (sids_srq_vae_frozenT4.parquet) for fashion.",
       "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/fashion/sids_srq_vae_frozenT4.parquet",
       "encodingFormat": "application/vnd.apache.parquet",
-      "sha256": "88d10bb84c3a243f1183137852cf543c6a6dc453700292e975be9af179780a40",
-      "contentSize": "125438 B"
+      "sha256": "0338d0c0333667ff43056bce2d28a6f2b591c13de6e4a4e5899d3775a8708edc",
+      "contentSize": "115838 B"
     },
     {
       "@type": "cr:FileObject",
-      "@id": "media_items",
+      "@id": "fashion_sids_srq_vae_refitT8_parquet",
+      "name": "data/fashion/sids_srq_vae_refitT8.parquet",
+      "description": "Reference 3-level Semantic IDs (sids_srq_vae_refitT8.parquet) for fashion.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/fashion/sids_srq_vae_refitT8.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "5ada3e5de9c23d2c2124968d0b58fd58cebbad5537c20b29992b9db419b6d0ab",
+      "contentSize": "115737 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "fashion_sids_hybrid_sid_frozenT4_parquet",
+      "name": "data/fashion/sids_hybrid_sid_frozenT4.parquet",
+      "description": "Reference 3-level Semantic IDs (sids_hybrid_sid_frozenT4.parquet) for fashion.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/fashion/sids_hybrid_sid_frozenT4.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "7a14ae79915c79eff56cab43dea417ca282bd15cfd4b2d70a21822d02b1c1574",
+      "contentSize": "112114 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "fashion_sids_hybrid_sid_refitT8_parquet",
+      "name": "data/fashion/sids_hybrid_sid_refitT8.parquet",
+      "description": "Reference 3-level Semantic IDs (sids_hybrid_sid_refitT8.parquet) for fashion.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/fashion/sids_hybrid_sid_refitT8.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "6649afb90d4982e5e9dc02d7021ad02aa0f8a89be16e01ff6a3cca6aa45e97f2",
+      "contentSize": "115566 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "media_items_parquet",
       "name": "data/media/items.parquet",
-      "description": "Launch-day catalog metadata and causal first_seen_window for media domain.",
+      "description": "Zero-leakage launch-day catalog metadata for media.",
       "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/media/items.parquet",
       "encodingFormat": "application/vnd.apache.parquet",
-      "sha256": "94a101cecc030392b19636110571132ab4e9012222f95ff8d683fc11bcbc227f",
-      "contentSize": "725385 B"
+      "sha256": "86f1ad12692e149bb0df26a7e526d237932fcb8d7f8d45127241c4ef440b646a",
+      "contentSize": "715023 B"
     },
     {
       "@type": "cr:FileObject",
-      "@id": "media_interactions",
+      "@id": "media_interactions_parquet",
       "name": "data/media/interactions.parquet",
-      "description": "Chronological 12-window user-item interactions with causal lifecycle cohort labels for media domain.",
+      "description": "Timestamp-atomic 12-window causal interactions for media.",
       "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/media/interactions.parquet",
       "encodingFormat": "application/vnd.apache.parquet",
-      "sha256": "17404ffc09b1888522a71f2ee493ed7809bb59179a1de3ece7fa745e4439b2fb",
-      "contentSize": "1938187 B"
+      "sha256": "35f61ebfb36dadf6b8859ab442035ad624c61cb70b29fe98b73bf08b89845452",
+      "contentSize": "1937952 B"
     },
     {
       "@type": "cr:FileObject",
-      "@id": "media_sids_srq_vae_frozenT4",
+      "@id": "media_eligible_catalogs_json",
+      "name": "data/media/eligible_catalogs.json",
+      "description": "Cumulative active catalog item masks per window for media.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/media/eligible_catalogs.json",
+      "encodingFormat": "application/json",
+      "sha256": "cb8bdc8424ee9f5da4e0c33cec779ecec81d601e6bc8fc6e6e4a87095c51eb6c",
+      "contentSize": "73307 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "media_embeddings_fp16_npy",
+      "name": "data/media/embeddings_fp16.npy",
+      "description": "Precomputed 384d BAAI/bge-small-en-v1.5 FP16 vectors for media.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/media/embeddings_fp16.npy",
+      "encodingFormat": "application/octet-stream",
+      "sha256": "ad986e89b7bdd57c7071284ef84b311feefd829990474ab09395035edaed65b8",
+      "contentSize": "1205888 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "media_sids_rq_kmeans_frozenT4_parquet",
+      "name": "data/media/sids_rq_kmeans_frozenT4.parquet",
+      "description": "Reference 3-level Semantic IDs (sids_rq_kmeans_frozenT4.parquet) for media.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/media/sids_rq_kmeans_frozenT4.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "613a84345684aeb3a6f51afa175c577ff30fa5958204a6fa044e4f30bafb08a4",
+      "contentSize": "35103 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "media_sids_rq_kmeans_refitT8_parquet",
+      "name": "data/media/sids_rq_kmeans_refitT8.parquet",
+      "description": "Reference 3-level Semantic IDs (sids_rq_kmeans_refitT8.parquet) for media.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/media/sids_rq_kmeans_refitT8.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "5b14f6d6a565bd10bf9f78eefc142a8650149f9864b2b3107f124bfac64dfde3",
+      "contentSize": "35397 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "media_sids_rq_vae_frozenT4_parquet",
+      "name": "data/media/sids_rq_vae_frozenT4.parquet",
+      "description": "Reference 3-level Semantic IDs (sids_rq_vae_frozenT4.parquet) for media.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/media/sids_rq_vae_frozenT4.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "23cd6417e9f4791f8a4591e4f284f8856637b93f596f0fdb3d9aac6439d4b521",
+      "contentSize": "35543 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "media_sids_rq_vae_refitT8_parquet",
+      "name": "data/media/sids_rq_vae_refitT8.parquet",
+      "description": "Reference 3-level Semantic IDs (sids_rq_vae_refitT8.parquet) for media.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/media/sids_rq_vae_refitT8.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "ff08129a0ab960470806a1ca8b18f8eac7f5faa585e493266964fbc900f34ddf",
+      "contentSize": "35661 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "media_sids_srq_vae_frozenT4_parquet",
       "name": "data/media/sids_srq_vae_frozenT4.parquet",
-      "description": "Reference SRQ-VAE (SIGER) Semantic IDs frozen at T4 for media domain.",
+      "description": "Reference 3-level Semantic IDs (sids_srq_vae_frozenT4.parquet) for media.",
       "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/media/sids_srq_vae_frozenT4.parquet",
       "encodingFormat": "application/vnd.apache.parquet",
-      "sha256": "d15d0f6f62b929d77002c62de11e95b84483dfe7601b068edfe00b623a2973c2",
-      "contentSize": "38402 B"
+      "sha256": "8eff2634d70db567aae1f5fd14bbb7c68b418a2d3580b4f67c2d1b4a1db761b2",
+      "contentSize": "38326 B"
     },
     {
       "@type": "cr:FileObject",
-      "@id": "knowledge_items",
+      "@id": "media_sids_srq_vae_refitT8_parquet",
+      "name": "data/media/sids_srq_vae_refitT8.parquet",
+      "description": "Reference 3-level Semantic IDs (sids_srq_vae_refitT8.parquet) for media.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/media/sids_srq_vae_refitT8.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "689919697941582fc33fa6738aea271db3e55fd3473c37d632ad3206b830978b",
+      "contentSize": "38376 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "media_sids_hybrid_sid_frozenT4_parquet",
+      "name": "data/media/sids_hybrid_sid_frozenT4.parquet",
+      "description": "Reference 3-level Semantic IDs (sids_hybrid_sid_frozenT4.parquet) for media.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/media/sids_hybrid_sid_frozenT4.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "1200324d43a45cced05998250984c06fb828ae7ed3e0329ba393a43791c4a544",
+      "contentSize": "36687 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "media_sids_hybrid_sid_refitT8_parquet",
+      "name": "data/media/sids_hybrid_sid_refitT8.parquet",
+      "description": "Reference 3-level Semantic IDs (sids_hybrid_sid_refitT8.parquet) for media.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/media/sids_hybrid_sid_refitT8.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "95583933768fbcaeef0d4158b005467eff09c1477757dea67c38f4a3b14bcc4e",
+      "contentSize": "36996 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "knowledge_items_parquet",
       "name": "data/knowledge/items.parquet",
-      "description": "Launch-day catalog metadata and causal first_seen_window for knowledge domain.",
+      "description": "Zero-leakage launch-day catalog metadata for knowledge.",
       "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/knowledge/items.parquet",
       "encodingFormat": "application/vnd.apache.parquet",
-      "sha256": "5b823b2f01bc96274e813b02427226ec2cda7d1b8182452b74bc653bd464a45d",
-      "contentSize": "2163392 B"
+      "sha256": "7c86f02f90303f966ab039216979e8d212843ca4663213b472adbfacfeccc73d",
+      "contentSize": "2139218 B"
     },
     {
       "@type": "cr:FileObject",
-      "@id": "knowledge_interactions",
+      "@id": "knowledge_interactions_parquet",
       "name": "data/knowledge/interactions.parquet",
-      "description": "Chronological 12-window user-item interactions with causal lifecycle cohort labels for knowledge domain.",
+      "description": "Timestamp-atomic 12-window causal interactions for knowledge.",
       "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/knowledge/interactions.parquet",
       "encodingFormat": "application/vnd.apache.parquet",
-      "sha256": "2cc3d3693fa1c3a3e64e915bae90b88fed72f7baa3ae9206627e8412714f50e8",
-      "contentSize": "546815 B"
+      "sha256": "9e43ed9aa3beeb5d8a5c76945cd32f8ebd25f5976902919c713aef54f5a60492",
+      "contentSize": "533163 B"
     },
     {
       "@type": "cr:FileObject",
-      "@id": "knowledge_sids_srq_vae_frozenT4",
+      "@id": "knowledge_eligible_catalogs_json",
+      "name": "data/knowledge/eligible_catalogs.json",
+      "description": "Cumulative active catalog item masks per window for knowledge.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/knowledge/eligible_catalogs.json",
+      "encodingFormat": "application/json",
+      "sha256": "c221781e0ab3dfbcb89c0aa9e76e9e79d97beafddb3924fa81347f160714a91e",
+      "contentSize": "216862 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "knowledge_embeddings_fp16_npy",
+      "name": "data/knowledge/embeddings_fp16.npy",
+      "description": "Precomputed 384d BAAI/bge-small-en-v1.5 FP16 vectors for knowledge.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/knowledge/embeddings_fp16.npy",
+      "encodingFormat": "application/octet-stream",
+      "sha256": "45aac330e80323c30a2f978b803b87bd6f5507d3e356c63c4398d1a6309d1668",
+      "contentSize": "3986816 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "knowledge_sids_rq_kmeans_frozenT4_parquet",
+      "name": "data/knowledge/sids_rq_kmeans_frozenT4.parquet",
+      "description": "Reference 3-level Semantic IDs (sids_rq_kmeans_frozenT4.parquet) for knowledge.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/knowledge/sids_rq_kmeans_frozenT4.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "b772107b0006d586fc0f2451615c67eba771cbf8c7d52636c8037eb9e1200810",
+      "contentSize": "113592 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "knowledge_sids_rq_kmeans_refitT8_parquet",
+      "name": "data/knowledge/sids_rq_kmeans_refitT8.parquet",
+      "description": "Reference 3-level Semantic IDs (sids_rq_kmeans_refitT8.parquet) for knowledge.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/knowledge/sids_rq_kmeans_refitT8.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "9711849b7b8ccd0b3a1200323eee0b17de45793c47d6b3fe932696baa079622f",
+      "contentSize": "113617 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "knowledge_sids_rq_vae_frozenT4_parquet",
+      "name": "data/knowledge/sids_rq_vae_frozenT4.parquet",
+      "description": "Reference 3-level Semantic IDs (sids_rq_vae_frozenT4.parquet) for knowledge.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/knowledge/sids_rq_vae_frozenT4.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "24f4bada6a1e90e99ac60a32f0e4ae09bcaea1aedf794d566b9d0e256b61a7e7",
+      "contentSize": "116536 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "knowledge_sids_rq_vae_refitT8_parquet",
+      "name": "data/knowledge/sids_rq_vae_refitT8.parquet",
+      "description": "Reference 3-level Semantic IDs (sids_rq_vae_refitT8.parquet) for knowledge.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/knowledge/sids_rq_vae_refitT8.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "37f50e75c83785eb67688e56589755f28cf509bf3913d112c0b85a3802c6fde9",
+      "contentSize": "116995 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "knowledge_sids_srq_vae_frozenT4_parquet",
       "name": "data/knowledge/sids_srq_vae_frozenT4.parquet",
-      "description": "Reference SRQ-VAE (SIGER) Semantic IDs frozen at T4 for knowledge domain.",
+      "description": "Reference 3-level Semantic IDs (sids_srq_vae_frozenT4.parquet) for knowledge.",
       "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/knowledge/sids_srq_vae_frozenT4.parquet",
       "encodingFormat": "application/vnd.apache.parquet",
-      "sha256": "66bba7e99385af1752030965df09c1f06ac955ed7b018cbd2e7238e419b29392",
-      "contentSize": "126693 B"
+      "sha256": "d3d865b407132633e71725e991d303bbee1070c10e47c4b2609dd6180e913a79",
+      "contentSize": "124833 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "knowledge_sids_srq_vae_refitT8_parquet",
+      "name": "data/knowledge/sids_srq_vae_refitT8.parquet",
+      "description": "Reference 3-level Semantic IDs (sids_srq_vae_refitT8.parquet) for knowledge.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/knowledge/sids_srq_vae_refitT8.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "a8e6a1dc286c2bbb748fae77e7e7c9da58459c38dfadd79c5e74966c86309646",
+      "contentSize": "125786 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "knowledge_sids_hybrid_sid_frozenT4_parquet",
+      "name": "data/knowledge/sids_hybrid_sid_frozenT4.parquet",
+      "description": "Reference 3-level Semantic IDs (sids_hybrid_sid_frozenT4.parquet) for knowledge.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/knowledge/sids_hybrid_sid_frozenT4.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "bc86b909b704794a02488485aab59991f0d74279775fe7feb721fcfdea437820",
+      "contentSize": "115519 B"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "knowledge_sids_hybrid_sid_refitT8_parquet",
+      "name": "data/knowledge/sids_hybrid_sid_refitT8.parquet",
+      "description": "Reference 3-level Semantic IDs (sids_hybrid_sid_refitT8.parquet) for knowledge.",
+      "contentUrl": "https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/data/knowledge/sids_hybrid_sid_refitT8.parquet",
+      "encodingFormat": "application/vnd.apache.parquet",
+      "sha256": "a7e95708edc9bb8bfebf2365cdddf9dc51fc13bb10f9ffb57d39a680f4edf6a8",
+      "contentSize": "117678 B"
     }
   ],
   "recordSet": [
@@ -156,7 +426,7 @@
       "@type": "cr:RecordSet",
       "@id": "fashion_interactions_records",
       "name": "fashion_interactions",
-      "description": "50,314 chronological interactions across 5,591 users and 5,498 items (2011-09-13 to 2018-01-08).",
+      "description": "50,314 causal interactions for fashion.",
       "field": [
         {
           "@type": "cr:Field",
@@ -165,7 +435,7 @@
           "dataType": "sc:Integer",
           "source": {
             "fileObject": {
-              "@id": "fashion_interactions"
+              "@id": "fashion_interactions_parquet"
             },
             "extract": {
               "column": "user_idx"
@@ -179,10 +449,38 @@
           "dataType": "sc:Integer",
           "source": {
             "fileObject": {
-              "@id": "fashion_interactions"
+              "@id": "fashion_interactions_parquet"
             },
             "extract": {
               "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_inter/user_id",
+          "name": "user_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_interactions_parquet"
+            },
+            "extract": {
+              "column": "user_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_inter/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_interactions_parquet"
+            },
+            "extract": {
+              "column": "item_id"
             }
           }
         },
@@ -193,7 +491,7 @@
           "dataType": "sc:DateTime",
           "source": {
             "fileObject": {
-              "@id": "fashion_interactions"
+              "@id": "fashion_interactions_parquet"
             },
             "extract": {
               "column": "timestamp"
@@ -207,10 +505,24 @@
           "dataType": "sc:Integer",
           "source": {
             "fileObject": {
-              "@id": "fashion_interactions"
+              "@id": "fashion_interactions_parquet"
             },
             "extract": {
               "column": "window"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_inter/item_first_seen_window",
+          "name": "item_first_seen_window",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_interactions_parquet"
+            },
+            "extract": {
+              "column": "item_first_seen_window"
             }
           }
         },
@@ -221,7 +533,7 @@
           "dataType": "sc:Text",
           "source": {
             "fileObject": {
-              "@id": "fashion_interactions"
+              "@id": "fashion_interactions_parquet"
             },
             "extract": {
               "column": "cohort"
@@ -232,9 +544,1201 @@
     },
     {
       "@type": "cr:RecordSet",
+      "@id": "fashion_items_records",
+      "name": "fashion_items",
+      "description": "5,498 launch-day catalog items for fashion.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_items/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_items_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_items/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_items_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_items/title",
+          "name": "title",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_items_parquet"
+            },
+            "extract": {
+              "column": "title"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_items/category",
+          "name": "category",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_items_parquet"
+            },
+            "extract": {
+              "column": "category"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_items/semantic_text",
+          "name": "semantic_text",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_items_parquet"
+            },
+            "extract": {
+              "column": "semantic_text"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_items/first_seen_window",
+          "name": "first_seen_window",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_items_parquet"
+            },
+            "extract": {
+              "column": "first_seen_window"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_items/last_seen_window",
+          "name": "last_seen_window",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_items_parquet"
+            },
+            "extract": {
+              "column": "last_seen_window"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_items/is_pre_cutoff",
+          "name": "is_pre_cutoff",
+          "dataType": "sc:Boolean",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_items_parquet"
+            },
+            "extract": {
+              "column": "is_pre_cutoff"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "fashion_sids_rq_kmeans_frozenT4_records",
+      "name": "fashion_sids_rq_kmeans_frozenT4",
+      "description": "Reference Semantic-ID table sids_rq_kmeans_frozenT4.parquet for fashion.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_kmeans_frozenT4/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_kmeans_frozenT4/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_kmeans_frozenT4/c1",
+          "name": "c1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_kmeans_frozenT4/c2",
+          "name": "c2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_kmeans_frozenT4/c3",
+          "name": "c3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_kmeans_frozenT4/b1",
+          "name": "b1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_kmeans_frozenT4/b2",
+          "name": "b2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_kmeans_frozenT4/b3",
+          "name": "b3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_kmeans_frozenT4/sid",
+          "name": "sid",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "sid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "fashion_sids_rq_kmeans_refitT8_records",
+      "name": "fashion_sids_rq_kmeans_refitT8",
+      "description": "Reference Semantic-ID table sids_rq_kmeans_refitT8.parquet for fashion.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_kmeans_refitT8/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_kmeans_refitT8/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_kmeans_refitT8/c1",
+          "name": "c1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_kmeans_refitT8/c2",
+          "name": "c2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_kmeans_refitT8/c3",
+          "name": "c3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_kmeans_refitT8/b1",
+          "name": "b1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_kmeans_refitT8/b2",
+          "name": "b2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_kmeans_refitT8/b3",
+          "name": "b3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_kmeans_refitT8/sid",
+          "name": "sid",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "sid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "fashion_sids_rq_vae_frozenT4_records",
+      "name": "fashion_sids_rq_vae_frozenT4",
+      "description": "Reference Semantic-ID table sids_rq_vae_frozenT4.parquet for fashion.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_vae_frozenT4/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_vae_frozenT4/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_vae_frozenT4/c1",
+          "name": "c1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_vae_frozenT4/c2",
+          "name": "c2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_vae_frozenT4/c3",
+          "name": "c3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_vae_frozenT4/b1",
+          "name": "b1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_vae_frozenT4/b2",
+          "name": "b2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_vae_frozenT4/b3",
+          "name": "b3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_vae_frozenT4/sid",
+          "name": "sid",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "sid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "fashion_sids_rq_vae_refitT8_records",
+      "name": "fashion_sids_rq_vae_refitT8",
+      "description": "Reference Semantic-ID table sids_rq_vae_refitT8.parquet for fashion.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_vae_refitT8/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_vae_refitT8/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_vae_refitT8/c1",
+          "name": "c1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_vae_refitT8/c2",
+          "name": "c2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_vae_refitT8/c3",
+          "name": "c3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_vae_refitT8/b1",
+          "name": "b1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_vae_refitT8/b2",
+          "name": "b2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_vae_refitT8/b3",
+          "name": "b3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_rq_vae_refitT8/sid",
+          "name": "sid",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "sid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "fashion_sids_srq_vae_frozenT4_records",
+      "name": "fashion_sids_srq_vae_frozenT4",
+      "description": "Reference Semantic-ID table sids_srq_vae_frozenT4.parquet for fashion.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_srq_vae_frozenT4/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_srq_vae_frozenT4/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_srq_vae_frozenT4/c1",
+          "name": "c1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_srq_vae_frozenT4/c2",
+          "name": "c2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_srq_vae_frozenT4/c3",
+          "name": "c3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_srq_vae_frozenT4/b1",
+          "name": "b1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_srq_vae_frozenT4/b2",
+          "name": "b2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_srq_vae_frozenT4/b3",
+          "name": "b3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_srq_vae_frozenT4/sid",
+          "name": "sid",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "sid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "fashion_sids_srq_vae_refitT8_records",
+      "name": "fashion_sids_srq_vae_refitT8",
+      "description": "Reference Semantic-ID table sids_srq_vae_refitT8.parquet for fashion.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_srq_vae_refitT8/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_srq_vae_refitT8/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_srq_vae_refitT8/c1",
+          "name": "c1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_srq_vae_refitT8/c2",
+          "name": "c2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_srq_vae_refitT8/c3",
+          "name": "c3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_srq_vae_refitT8/b1",
+          "name": "b1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_srq_vae_refitT8/b2",
+          "name": "b2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_srq_vae_refitT8/b3",
+          "name": "b3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_srq_vae_refitT8/sid",
+          "name": "sid",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "sid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "fashion_sids_hybrid_sid_frozenT4_records",
+      "name": "fashion_sids_hybrid_sid_frozenT4",
+      "description": "Reference Semantic-ID table sids_hybrid_sid_frozenT4.parquet for fashion.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_hybrid_sid_frozenT4/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_hybrid_sid_frozenT4/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_hybrid_sid_frozenT4/c1",
+          "name": "c1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_hybrid_sid_frozenT4/c2",
+          "name": "c2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_hybrid_sid_frozenT4/c3",
+          "name": "c3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_hybrid_sid_frozenT4/b1",
+          "name": "b1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_hybrid_sid_frozenT4/b2",
+          "name": "b2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_hybrid_sid_frozenT4/b3",
+          "name": "b3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_hybrid_sid_frozenT4/sid",
+          "name": "sid",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "sid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "fashion_sids_hybrid_sid_refitT8_records",
+      "name": "fashion_sids_hybrid_sid_refitT8",
+      "description": "Reference Semantic-ID table sids_hybrid_sid_refitT8.parquet for fashion.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_hybrid_sid_refitT8/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_hybrid_sid_refitT8/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_hybrid_sid_refitT8/c1",
+          "name": "c1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_hybrid_sid_refitT8/c2",
+          "name": "c2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_hybrid_sid_refitT8/c3",
+          "name": "c3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_hybrid_sid_refitT8/b1",
+          "name": "b1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_hybrid_sid_refitT8/b2",
+          "name": "b2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_hybrid_sid_refitT8/b3",
+          "name": "b3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "fashion_sids_hybrid_sid_refitT8/sid",
+          "name": "sid",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "fashion_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "sid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
       "@id": "media_interactions_records",
       "name": "media_interactions",
-      "description": "254,424 chronological interactions across 14,022 users and 1,570 items (1998-07-28 to 2018-01-07).",
+      "description": "254,424 causal interactions for media.",
       "field": [
         {
           "@type": "cr:Field",
@@ -243,7 +1747,7 @@
           "dataType": "sc:Integer",
           "source": {
             "fileObject": {
-              "@id": "media_interactions"
+              "@id": "media_interactions_parquet"
             },
             "extract": {
               "column": "user_idx"
@@ -257,10 +1761,38 @@
           "dataType": "sc:Integer",
           "source": {
             "fileObject": {
-              "@id": "media_interactions"
+              "@id": "media_interactions_parquet"
             },
             "extract": {
               "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_inter/user_id",
+          "name": "user_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "media_interactions_parquet"
+            },
+            "extract": {
+              "column": "user_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_inter/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "media_interactions_parquet"
+            },
+            "extract": {
+              "column": "item_id"
             }
           }
         },
@@ -271,7 +1803,7 @@
           "dataType": "sc:DateTime",
           "source": {
             "fileObject": {
-              "@id": "media_interactions"
+              "@id": "media_interactions_parquet"
             },
             "extract": {
               "column": "timestamp"
@@ -285,10 +1817,24 @@
           "dataType": "sc:Integer",
           "source": {
             "fileObject": {
-              "@id": "media_interactions"
+              "@id": "media_interactions_parquet"
             },
             "extract": {
               "column": "window"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_inter/item_first_seen_window",
+          "name": "item_first_seen_window",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_interactions_parquet"
+            },
+            "extract": {
+              "column": "item_first_seen_window"
             }
           }
         },
@@ -299,7 +1845,7 @@
           "dataType": "sc:Text",
           "source": {
             "fileObject": {
-              "@id": "media_interactions"
+              "@id": "media_interactions_parquet"
             },
             "extract": {
               "column": "cohort"
@@ -310,9 +1856,1201 @@
     },
     {
       "@type": "cr:RecordSet",
+      "@id": "media_items_records",
+      "name": "media_items",
+      "description": "1,570 launch-day catalog items for media.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "media_items/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_items_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_items/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "media_items_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_items/title",
+          "name": "title",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "media_items_parquet"
+            },
+            "extract": {
+              "column": "title"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_items/category",
+          "name": "category",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "media_items_parquet"
+            },
+            "extract": {
+              "column": "category"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_items/semantic_text",
+          "name": "semantic_text",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "media_items_parquet"
+            },
+            "extract": {
+              "column": "semantic_text"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_items/first_seen_window",
+          "name": "first_seen_window",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_items_parquet"
+            },
+            "extract": {
+              "column": "first_seen_window"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_items/last_seen_window",
+          "name": "last_seen_window",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_items_parquet"
+            },
+            "extract": {
+              "column": "last_seen_window"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_items/is_pre_cutoff",
+          "name": "is_pre_cutoff",
+          "dataType": "sc:Boolean",
+          "source": {
+            "fileObject": {
+              "@id": "media_items_parquet"
+            },
+            "extract": {
+              "column": "is_pre_cutoff"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "media_sids_rq_kmeans_frozenT4_records",
+      "name": "media_sids_rq_kmeans_frozenT4",
+      "description": "Reference Semantic-ID table sids_rq_kmeans_frozenT4.parquet for media.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_kmeans_frozenT4/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_kmeans_frozenT4/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_kmeans_frozenT4/c1",
+          "name": "c1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_kmeans_frozenT4/c2",
+          "name": "c2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_kmeans_frozenT4/c3",
+          "name": "c3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_kmeans_frozenT4/b1",
+          "name": "b1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_kmeans_frozenT4/b2",
+          "name": "b2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_kmeans_frozenT4/b3",
+          "name": "b3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_kmeans_frozenT4/sid",
+          "name": "sid",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "sid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "media_sids_rq_kmeans_refitT8_records",
+      "name": "media_sids_rq_kmeans_refitT8",
+      "description": "Reference Semantic-ID table sids_rq_kmeans_refitT8.parquet for media.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_kmeans_refitT8/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_kmeans_refitT8/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_kmeans_refitT8/c1",
+          "name": "c1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_kmeans_refitT8/c2",
+          "name": "c2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_kmeans_refitT8/c3",
+          "name": "c3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_kmeans_refitT8/b1",
+          "name": "b1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_kmeans_refitT8/b2",
+          "name": "b2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_kmeans_refitT8/b3",
+          "name": "b3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_kmeans_refitT8/sid",
+          "name": "sid",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "sid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "media_sids_rq_vae_frozenT4_records",
+      "name": "media_sids_rq_vae_frozenT4",
+      "description": "Reference Semantic-ID table sids_rq_vae_frozenT4.parquet for media.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_vae_frozenT4/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_vae_frozenT4/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_vae_frozenT4/c1",
+          "name": "c1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_vae_frozenT4/c2",
+          "name": "c2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_vae_frozenT4/c3",
+          "name": "c3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_vae_frozenT4/b1",
+          "name": "b1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_vae_frozenT4/b2",
+          "name": "b2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_vae_frozenT4/b3",
+          "name": "b3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_vae_frozenT4/sid",
+          "name": "sid",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "sid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "media_sids_rq_vae_refitT8_records",
+      "name": "media_sids_rq_vae_refitT8",
+      "description": "Reference Semantic-ID table sids_rq_vae_refitT8.parquet for media.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_vae_refitT8/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_vae_refitT8/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_vae_refitT8/c1",
+          "name": "c1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_vae_refitT8/c2",
+          "name": "c2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_vae_refitT8/c3",
+          "name": "c3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_vae_refitT8/b1",
+          "name": "b1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_vae_refitT8/b2",
+          "name": "b2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_vae_refitT8/b3",
+          "name": "b3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_rq_vae_refitT8/sid",
+          "name": "sid",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "sid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "media_sids_srq_vae_frozenT4_records",
+      "name": "media_sids_srq_vae_frozenT4",
+      "description": "Reference Semantic-ID table sids_srq_vae_frozenT4.parquet for media.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_srq_vae_frozenT4/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_srq_vae_frozenT4/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_srq_vae_frozenT4/c1",
+          "name": "c1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_srq_vae_frozenT4/c2",
+          "name": "c2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_srq_vae_frozenT4/c3",
+          "name": "c3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_srq_vae_frozenT4/b1",
+          "name": "b1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_srq_vae_frozenT4/b2",
+          "name": "b2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_srq_vae_frozenT4/b3",
+          "name": "b3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_srq_vae_frozenT4/sid",
+          "name": "sid",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "sid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "media_sids_srq_vae_refitT8_records",
+      "name": "media_sids_srq_vae_refitT8",
+      "description": "Reference Semantic-ID table sids_srq_vae_refitT8.parquet for media.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_srq_vae_refitT8/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_srq_vae_refitT8/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_srq_vae_refitT8/c1",
+          "name": "c1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_srq_vae_refitT8/c2",
+          "name": "c2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_srq_vae_refitT8/c3",
+          "name": "c3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_srq_vae_refitT8/b1",
+          "name": "b1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_srq_vae_refitT8/b2",
+          "name": "b2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_srq_vae_refitT8/b3",
+          "name": "b3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_srq_vae_refitT8/sid",
+          "name": "sid",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "sid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "media_sids_hybrid_sid_frozenT4_records",
+      "name": "media_sids_hybrid_sid_frozenT4",
+      "description": "Reference Semantic-ID table sids_hybrid_sid_frozenT4.parquet for media.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_hybrid_sid_frozenT4/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_hybrid_sid_frozenT4/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_hybrid_sid_frozenT4/c1",
+          "name": "c1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_hybrid_sid_frozenT4/c2",
+          "name": "c2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_hybrid_sid_frozenT4/c3",
+          "name": "c3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_hybrid_sid_frozenT4/b1",
+          "name": "b1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_hybrid_sid_frozenT4/b2",
+          "name": "b2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_hybrid_sid_frozenT4/b3",
+          "name": "b3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_hybrid_sid_frozenT4/sid",
+          "name": "sid",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "sid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "media_sids_hybrid_sid_refitT8_records",
+      "name": "media_sids_hybrid_sid_refitT8",
+      "description": "Reference Semantic-ID table sids_hybrid_sid_refitT8.parquet for media.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_hybrid_sid_refitT8/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_hybrid_sid_refitT8/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_hybrid_sid_refitT8/c1",
+          "name": "c1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_hybrid_sid_refitT8/c2",
+          "name": "c2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_hybrid_sid_refitT8/c3",
+          "name": "c3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_hybrid_sid_refitT8/b1",
+          "name": "b1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_hybrid_sid_refitT8/b2",
+          "name": "b2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_hybrid_sid_refitT8/b3",
+          "name": "b3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "media_sids_hybrid_sid_refitT8/sid",
+          "name": "sid",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "media_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "sid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
       "@id": "knowledge_interactions_records",
       "name": "knowledge_interactions",
-      "description": "95,430 chronological interactions across 3,406 users and 5,244 items (2019-01-01 to 2026-12-22).",
+      "description": "91,428 causal interactions for knowledge.",
       "field": [
         {
           "@type": "cr:Field",
@@ -321,7 +3059,7 @@
           "dataType": "sc:Integer",
           "source": {
             "fileObject": {
-              "@id": "knowledge_interactions"
+              "@id": "knowledge_interactions_parquet"
             },
             "extract": {
               "column": "user_idx"
@@ -335,10 +3073,38 @@
           "dataType": "sc:Integer",
           "source": {
             "fileObject": {
-              "@id": "knowledge_interactions"
+              "@id": "knowledge_interactions_parquet"
             },
             "extract": {
               "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_inter/user_id",
+          "name": "user_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_interactions_parquet"
+            },
+            "extract": {
+              "column": "user_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_inter/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_interactions_parquet"
+            },
+            "extract": {
+              "column": "item_id"
             }
           }
         },
@@ -349,7 +3115,7 @@
           "dataType": "sc:DateTime",
           "source": {
             "fileObject": {
-              "@id": "knowledge_interactions"
+              "@id": "knowledge_interactions_parquet"
             },
             "extract": {
               "column": "timestamp"
@@ -363,10 +3129,24 @@
           "dataType": "sc:Integer",
           "source": {
             "fileObject": {
-              "@id": "knowledge_interactions"
+              "@id": "knowledge_interactions_parquet"
             },
             "extract": {
               "column": "window"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_inter/item_first_seen_window",
+          "name": "item_first_seen_window",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_interactions_parquet"
+            },
+            "extract": {
+              "column": "item_first_seen_window"
             }
           }
         },
@@ -377,10 +3157,1202 @@
           "dataType": "sc:Text",
           "source": {
             "fileObject": {
-              "@id": "knowledge_interactions"
+              "@id": "knowledge_interactions_parquet"
             },
             "extract": {
               "column": "cohort"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "knowledge_items_records",
+      "name": "knowledge_items",
+      "description": "5,191 launch-day catalog items for knowledge.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_items/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_items_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_items/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_items_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_items/title",
+          "name": "title",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_items_parquet"
+            },
+            "extract": {
+              "column": "title"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_items/category",
+          "name": "category",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_items_parquet"
+            },
+            "extract": {
+              "column": "category"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_items/semantic_text",
+          "name": "semantic_text",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_items_parquet"
+            },
+            "extract": {
+              "column": "semantic_text"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_items/first_seen_window",
+          "name": "first_seen_window",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_items_parquet"
+            },
+            "extract": {
+              "column": "first_seen_window"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_items/last_seen_window",
+          "name": "last_seen_window",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_items_parquet"
+            },
+            "extract": {
+              "column": "last_seen_window"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_items/is_pre_cutoff",
+          "name": "is_pre_cutoff",
+          "dataType": "sc:Boolean",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_items_parquet"
+            },
+            "extract": {
+              "column": "is_pre_cutoff"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "knowledge_sids_rq_kmeans_frozenT4_records",
+      "name": "knowledge_sids_rq_kmeans_frozenT4",
+      "description": "Reference Semantic-ID table sids_rq_kmeans_frozenT4.parquet for knowledge.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_kmeans_frozenT4/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_kmeans_frozenT4/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_kmeans_frozenT4/c1",
+          "name": "c1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_kmeans_frozenT4/c2",
+          "name": "c2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_kmeans_frozenT4/c3",
+          "name": "c3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_kmeans_frozenT4/b1",
+          "name": "b1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_kmeans_frozenT4/b2",
+          "name": "b2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_kmeans_frozenT4/b3",
+          "name": "b3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_kmeans_frozenT4/sid",
+          "name": "sid",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_kmeans_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "sid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "knowledge_sids_rq_kmeans_refitT8_records",
+      "name": "knowledge_sids_rq_kmeans_refitT8",
+      "description": "Reference Semantic-ID table sids_rq_kmeans_refitT8.parquet for knowledge.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_kmeans_refitT8/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_kmeans_refitT8/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_kmeans_refitT8/c1",
+          "name": "c1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_kmeans_refitT8/c2",
+          "name": "c2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_kmeans_refitT8/c3",
+          "name": "c3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_kmeans_refitT8/b1",
+          "name": "b1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_kmeans_refitT8/b2",
+          "name": "b2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_kmeans_refitT8/b3",
+          "name": "b3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_kmeans_refitT8/sid",
+          "name": "sid",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_kmeans_refitT8_parquet"
+            },
+            "extract": {
+              "column": "sid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "knowledge_sids_rq_vae_frozenT4_records",
+      "name": "knowledge_sids_rq_vae_frozenT4",
+      "description": "Reference Semantic-ID table sids_rq_vae_frozenT4.parquet for knowledge.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_vae_frozenT4/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_vae_frozenT4/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_vae_frozenT4/c1",
+          "name": "c1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_vae_frozenT4/c2",
+          "name": "c2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_vae_frozenT4/c3",
+          "name": "c3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_vae_frozenT4/b1",
+          "name": "b1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_vae_frozenT4/b2",
+          "name": "b2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_vae_frozenT4/b3",
+          "name": "b3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_vae_frozenT4/sid",
+          "name": "sid",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "sid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "knowledge_sids_rq_vae_refitT8_records",
+      "name": "knowledge_sids_rq_vae_refitT8",
+      "description": "Reference Semantic-ID table sids_rq_vae_refitT8.parquet for knowledge.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_vae_refitT8/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_vae_refitT8/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_vae_refitT8/c1",
+          "name": "c1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_vae_refitT8/c2",
+          "name": "c2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_vae_refitT8/c3",
+          "name": "c3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_vae_refitT8/b1",
+          "name": "b1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_vae_refitT8/b2",
+          "name": "b2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_vae_refitT8/b3",
+          "name": "b3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_rq_vae_refitT8/sid",
+          "name": "sid",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_rq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "sid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "knowledge_sids_srq_vae_frozenT4_records",
+      "name": "knowledge_sids_srq_vae_frozenT4",
+      "description": "Reference Semantic-ID table sids_srq_vae_frozenT4.parquet for knowledge.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_srq_vae_frozenT4/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_srq_vae_frozenT4/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_srq_vae_frozenT4/c1",
+          "name": "c1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_srq_vae_frozenT4/c2",
+          "name": "c2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_srq_vae_frozenT4/c3",
+          "name": "c3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_srq_vae_frozenT4/b1",
+          "name": "b1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_srq_vae_frozenT4/b2",
+          "name": "b2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_srq_vae_frozenT4/b3",
+          "name": "b3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_srq_vae_frozenT4/sid",
+          "name": "sid",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_srq_vae_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "sid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "knowledge_sids_srq_vae_refitT8_records",
+      "name": "knowledge_sids_srq_vae_refitT8",
+      "description": "Reference Semantic-ID table sids_srq_vae_refitT8.parquet for knowledge.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_srq_vae_refitT8/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_srq_vae_refitT8/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_srq_vae_refitT8/c1",
+          "name": "c1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_srq_vae_refitT8/c2",
+          "name": "c2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_srq_vae_refitT8/c3",
+          "name": "c3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_srq_vae_refitT8/b1",
+          "name": "b1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_srq_vae_refitT8/b2",
+          "name": "b2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_srq_vae_refitT8/b3",
+          "name": "b3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_srq_vae_refitT8/sid",
+          "name": "sid",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_srq_vae_refitT8_parquet"
+            },
+            "extract": {
+              "column": "sid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "knowledge_sids_hybrid_sid_frozenT4_records",
+      "name": "knowledge_sids_hybrid_sid_frozenT4",
+      "description": "Reference Semantic-ID table sids_hybrid_sid_frozenT4.parquet for knowledge.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_hybrid_sid_frozenT4/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_hybrid_sid_frozenT4/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_hybrid_sid_frozenT4/c1",
+          "name": "c1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_hybrid_sid_frozenT4/c2",
+          "name": "c2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_hybrid_sid_frozenT4/c3",
+          "name": "c3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "c3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_hybrid_sid_frozenT4/b1",
+          "name": "b1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_hybrid_sid_frozenT4/b2",
+          "name": "b2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_hybrid_sid_frozenT4/b3",
+          "name": "b3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "b3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_hybrid_sid_frozenT4/sid",
+          "name": "sid",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_hybrid_sid_frozenT4_parquet"
+            },
+            "extract": {
+              "column": "sid"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "@type": "cr:RecordSet",
+      "@id": "knowledge_sids_hybrid_sid_refitT8_records",
+      "name": "knowledge_sids_hybrid_sid_refitT8",
+      "description": "Reference Semantic-ID table sids_hybrid_sid_refitT8.parquet for knowledge.",
+      "field": [
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_hybrid_sid_refitT8/item_idx",
+          "name": "item_idx",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "item_idx"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_hybrid_sid_refitT8/item_id",
+          "name": "item_id",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "item_id"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_hybrid_sid_refitT8/c1",
+          "name": "c1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_hybrid_sid_refitT8/c2",
+          "name": "c2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_hybrid_sid_refitT8/c3",
+          "name": "c3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "c3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_hybrid_sid_refitT8/b1",
+          "name": "b1",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b1"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_hybrid_sid_refitT8/b2",
+          "name": "b2",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b2"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_hybrid_sid_refitT8/b3",
+          "name": "b3",
+          "dataType": "sc:Integer",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "b3"
+            }
+          }
+        },
+        {
+          "@type": "cr:Field",
+          "@id": "knowledge_sids_hybrid_sid_refitT8/sid",
+          "name": "sid",
+          "dataType": "sc:Text",
+          "source": {
+            "fileObject": {
+              "@id": "knowledge_sids_hybrid_sid_refitT8_parquet"
+            },
+            "extract": {
+              "column": "sid"
             }
           }
         }

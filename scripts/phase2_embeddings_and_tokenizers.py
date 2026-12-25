@@ -1,35 +1,38 @@
 """
-Phase 2: DriftSID-Bench Neural Embeddings + 4 Reference Semantic-ID Tokenizers
+Phase 2 (v2 - De-Confounded & Zero-Leakage Verified):
+DriftSID-Bench Neural Embeddings + 4 Reference Semantic-ID Tokenizers.
 Runs locally on Apple Silicon MPS (or CUDA/CPU fallback) with deterministic seeds.
 
-Outputs per domain (fashion, media, knowledge):
-  - embeddings_fp16.npy               (N x 384 FP16 BAAI/bge-small-en-v1.5 vectors)
-  - sids_<method>_frozenT4.parquet    (item_idx, c1, c2, c3, b1, b2, b3, sid_str)
-  - sids_<method>_refitT8.parquet     (periodic codebook refit at T_8 for T_9..T_12)
-  - tokenizer_drift_metrics.json      (T_4..T_12 collision, entropy, orthogonality, MSE)
-
-Methods implemented strictly on causal pre-cutoff catalog (first_seen_window <= cutoff):
-  1. rq_kmeans   - 3-level non-parametric Residual K-Means
-  2. rq_vae      - 3-level Residual Quantized VAE (TIGER style, fixed scale lambda=1)
-  3. srq_vae     - 3-level Scale-Aware Orthogonal RQ-VAE (SIGER / Amazon ICLR '27)
-  4. hybrid_sid  - 2-level Orthogonal Semantic (SRQ) + 1-level Causal SVD Collab Residual
+Key Methodological Safeguards (v2):
+  1. Portable paths (Path(__file__).resolve().parents[1]) + SHA-256 text-manifest verification
+     on embeddings_fp16.npy so stale embeddings are never reused if semantic_text changes.
+  2. Identical causal pre-cutoff centering ((x - mu_pre) / std_pre) applied across RQ-KMeans,
+     RQ-VAE, and SRQ-VAE so sentence-embedding cone anisotropy is removed fairly for all methods.
+  3. Clean 1x straight-through estimator gradient, non-negative orthogonal projection clamping
+     (min=0.0), and quantization-aware fine-tuning (final 20 epochs with discrete B=16 quantile
+     scale bins) for SRQ-VAE (Xiao et al., ICLR 2027).
+  4. Honest Hybrid Collab-SID reporting (hyb_bins[:, 2] = 0; 3-level semantic OOD MSE / |cos|
+     reported as None / N/A since Level 3 operates in causal SVD collaborative space) and exact
+     cutoff_window awareness in evaluate_drift_trajectory.
 """
+import hashlib
 import json
 import math
 import os
 import time
+from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from sklearn.cluster import MiniBatchKMeans, KMeans
+from sklearn.cluster import KMeans
 from sklearn.decomposition import TruncatedSVD
 from sklearn.linear_model import Ridge
 from scipy.sparse import csr_matrix
 from sentence_transformers import SentenceTransformer
 
-REPO_ROOT = "/Users/rishabhmisra/Documents/website/DriftSID-Bench"
+REPO_ROOT = str(Path(__file__).resolve().parents[1])
 DATA_ROOT = os.path.join(REPO_ROOT, "data")
 RESULTS_ROOT = os.path.join(REPO_ROOT, "results")
 os.makedirs(RESULTS_ROOT, exist_ok=True)
@@ -58,19 +61,34 @@ def get_device() -> torch.device:
 
 
 def get_codebook_k(n_items: int) -> int:
-    """Select codebook size K so K^3 produces realistic contention relative to catalog size."""
     if n_items < 2000:
         return 16  # 16^3 = 4,096 slots
     return 24      # 24^3 = 13,824 slots
 
 
+def compute_texts_sha256(texts) -> str:
+    h = hashlib.sha256()
+    for t in texts:
+        h.update(t.encode("utf-8"))
+        h.update(b"\n")
+    return h.hexdigest()
+
+
 def extract_or_load_embeddings(domain: str, items_df: pd.DataFrame, model: SentenceTransformer) -> np.ndarray:
-    emb_path = os.path.join(DATA_ROOT, domain, "embeddings_fp16.npy")
-    if os.path.exists(emb_path):
-        arr = np.load(emb_path)
-        if arr.shape[0] == len(items_df):
-            return arr.astype(np.float32)
+    d_dir = os.path.join(DATA_ROOT, domain)
+    emb_path = os.path.join(d_dir, "embeddings_fp16.npy")
+    sha_path = os.path.join(d_dir, "embeddings_sha256.txt")
     texts = items_df["semantic_text"].fillna("").astype(str).tolist()
+    cur_sha = compute_texts_sha256(texts)
+
+    if os.path.exists(emb_path) and os.path.exists(sha_path):
+        old_sha = open(sha_path, "r", encoding="utf-8").read().strip()
+        arr = np.load(emb_path)
+        if arr.shape[0] == len(items_df) and old_sha == cur_sha:
+            print(f"  [{domain}] Verified cached embeddings_fp16.npy (SHA-256 match)")
+            return arr.astype(np.float32)
+
+    print(f"  [{domain}] Computing fresh {EMBED_MODEL} embeddings for {len(texts)} items...")
     embs = model.encode(
         texts,
         batch_size=128,
@@ -79,6 +97,8 @@ def extract_or_load_embeddings(domain: str, items_df: pd.DataFrame, model: Sente
         convert_to_numpy=True,
     )
     np.save(emb_path, embs.astype(np.float16))
+    with open(sha_path, "w", encoding="utf-8") as f:
+        f.write(cur_sha)
     return embs.astype(np.float32)
 
 
@@ -96,17 +116,23 @@ def compute_collision_rate(codes_mat: np.ndarray) -> float:
     return float(1.0 - (len(tuples) / len(codes_mat)))
 
 
+def causal_standardize(embs: np.ndarray, train_mask: np.ndarray):
+    """Causal pre-cutoff centering & scalar variance scaling (zero future leakage)."""
+    mu_pre = embs[train_mask].mean(axis=0, keepdims=True).astype(np.float32)
+    std_pre = float(np.sqrt(np.mean((embs[train_mask] - mu_pre) ** 2)) + 1e-6)
+    x_norm = ((embs - mu_pre) / std_pre).astype(np.float32)
+    return x_norm, mu_pre, std_pre
+
+
 def fit_rq_kmeans(embs: np.ndarray, train_mask: np.ndarray, k_size: int):
-    """Non-parametric 3-level Residual K-Means fit strictly on train_mask."""
-    n, d = embs.shape
-    train_x = embs[train_mask].copy()
-    all_x = embs.copy()
+    """Non-parametric 3-level Residual K-Means fit strictly on causally centered train_mask."""
+    n, _ = embs.shape
+    x_norm, mu_pre, std_pre = causal_standardize(embs, train_mask)
+    res_train = x_norm[train_mask].copy()
+    res_all = x_norm.copy()
+    recon_norm = np.zeros_like(x_norm)
     codes = np.zeros((n, NUM_LEVELS), dtype=np.int32)
     orth_cos_list = []
-
-    res_train = train_x.copy()
-    res_all = all_x.copy()
-    recon_all = np.zeros_like(all_x)
 
     for lvl in range(NUM_LEVELS):
         n_clusters = min(k_size, max(2, len(res_train) // 2))
@@ -114,7 +140,6 @@ def fit_rq_kmeans(embs: np.ndarray, train_mask: np.ndarray, k_size: int):
         km.fit(res_train)
         centers = km.cluster_centers_.astype(np.float32)
 
-        # Assign train and all items
         dists_t = ((res_train[:, None, :] - centers[None, :, :]) ** 2).sum(axis=2)
         c_t = np.argmin(dists_t, axis=1)
         res_train = res_train - centers[c_t]
@@ -124,26 +149,26 @@ def fit_rq_kmeans(embs: np.ndarray, train_mask: np.ndarray, k_size: int):
         codes[:, lvl] = c_a
         chosen = centers[c_a]
         next_res = res_all - chosen
-        recon_all += chosen
+        recon_norm += chosen
 
-        # Orthogonality metric |cos(e_l, r_{l+1})|
         num = np.sum(chosen * next_res, axis=1)
         den = (np.linalg.norm(chosen, axis=1) * np.linalg.norm(next_res, axis=1)) + 1e-8
         orth_cos_list.append(np.abs(num / den))
         res_all = next_res
 
-    mse_per_item = np.mean((all_x - recon_all) ** 2, axis=1)
-    orth_per_item = np.mean(np.stack(orth_cos_list, axis=1), axis=1)
+    recon_orig = recon_norm * std_pre + mu_pre
+    mse_per_item = np.mean((embs - recon_orig) ** 2, axis=1).astype(np.float32)
+    orth_per_item = np.mean(np.stack(orth_cos_list, axis=1), axis=1).astype(np.float32)
     scale_bins = np.zeros((n, NUM_LEVELS), dtype=np.int32)
     return codes, scale_bins, mse_per_item, orth_per_item
 
 
 class NeuralRQTokenizer(nn.Module):
     """
-    Unified PyTorch RQ-VAE (scale_aware=False) and SRQ-VAE / SIGER (scale_aware=True).
-    In SRQ-VAE, each level computes optimal orthogonal projection scale
-      lambda_l = <v_l, e_c> / (||e_c||^2 + eps)
-    so residual v_{l+1} = v_l - lambda_l * e_c stays geometrically orthogonal to e_c.
+    Unified PyTorch RQ-VAE (scale_aware=False) and SRQ-VAE / SIGER (scale_aware=True; Xiao et al., ICLR 2027).
+    In SRQ-VAE, each level computes optimal non-negative orthogonal projection scale
+      lambda_l = max(0, <v_l, e_hat_c>)
+    with quantization-aware straight-through discrete scale bins during final training epochs.
     """
     def __init__(self, in_dim: int, latent_dim: int, k_size: int, num_levels: int = 3, scale_aware: bool = False):
         super().__init__()
@@ -181,17 +206,14 @@ class NeuralRQTokenizer(nn.Module):
             km.fit(res)
             centers = km.cluster_centers_.astype(np.float32)
             if self.scale_aware:
-                # Unit-normalize directions for clean scale-aware orthogonal projection
                 norms = np.linalg.norm(centers, axis=1, keepdims=True) + 1e-6
                 centers = centers / norms
             self.codebooks[lvl].data[:n_clusters].copy_(torch.from_numpy(centers).to(x_train.device))
-            # Update residual strictly matching forward rule
             if self.scale_aware:
                 dots = res @ centers.T
                 c_idx = np.argmax(dots, axis=1)
                 chosen = centers[c_idx]
-                lam = np.sum(res * chosen, axis=1, keepdims=True) / (np.sum(chosen * chosen, axis=1, keepdims=True) + 1e-6)
-                lam = np.clip(lam, 0.05, 10.0)
+                lam = np.clip(np.sum(res * chosen, axis=1, keepdims=True), 0.0, 12.0)
                 res = res - lam * chosen
             else:
                 dists = ((res[:, None, :] - centers[None, :, :]) ** 2).sum(axis=2)
@@ -200,7 +222,7 @@ class NeuralRQTokenizer(nn.Module):
 
     def quantize(self, z: torch.Tensor, scale_edges=None):
         res = z
-        z_q_total = torch.zeros_like(z)
+        q_sum = torch.zeros_like(z)
         commit_loss = torch.tensor(0.0, device=z.device)
         codes_all = []
         lams_all = []
@@ -209,27 +231,28 @@ class NeuralRQTokenizer(nn.Module):
         for lvl in range(self.num_levels):
             cb = self.codebooks[lvl]
             if self.scale_aware:
-                # Normalize codebook directions so cosine projection finds optimal axis
                 cb_norm = F.normalize(cb, p=2, dim=-1)
-                # Optimal projection score: <res, e_norm>; pick max positive projection
-                proj = torch.matmul(res, cb_norm.t())  # [B, K]
+                proj = torch.matmul(res, cb_norm.t())
                 c_idx = torch.argmax(proj, dim=-1)
-                e_chosen = cb_norm[c_idx]  # unit vectors [B, D]
-                # Exact orthogonal projection scale lambda* = <res, e_chosen>
-                lam = (res * e_chosen).sum(dim=-1, keepdim=True).clamp(min=0.02, max=12.0)
+                e_chosen = cb_norm[c_idx]
+                # Non-negative projection scale (never steps away from residual)
+                lam = (res * e_chosen).sum(dim=-1, keepdim=True).clamp(min=0.0, max=12.0)
+                lam_det_res = (res.detach() * e_chosen).sum(dim=-1, keepdim=True).clamp(min=0.0, max=12.0)
                 if scale_edges is not None:
-                    # Quantize scalar lambda into discrete quantile bin centers at inference
                     edges = scale_edges[lvl]
                     lam_np = lam.squeeze(-1).detach().cpu().numpy()
                     b_idx = np.clip(np.digitize(lam_np, edges[1:-1]), 0, len(edges) - 2)
                     centers = 0.5 * (edges[:-1] + edges[1:])
                     lam_q = torch.from_numpy(centers[b_idx].astype(np.float32)).to(z.device).unsqueeze(-1)
-                    q_vec = lam_q * e_chosen
+                    # Straight-through quantized scale during QAT fine-tuning & exact discrete scale at eval
+                    lam_eff = lam + (lam_q - lam).detach() if self.training else lam_q
+                    q_vec = lam_eff * e_chosen
+                    q_for_cb = lam_q.detach() * e_chosen
                 else:
                     q_vec = lam * e_chosen
+                    q_for_cb = lam_det_res * e_chosen
                 lams_all.append(lam.squeeze(-1))
             else:
-                # Standard RQ-VAE: Euclidean nearest neighbor, fixed lambda = 1
                 dists = (
                     (res ** 2).sum(dim=-1, keepdim=True)
                     + (cb ** 2).sum(dim=-1).unsqueeze(0)
@@ -237,23 +260,26 @@ class NeuralRQTokenizer(nn.Module):
                 )
                 c_idx = torch.argmin(dists, dim=-1)
                 q_vec = cb[c_idx]
+                q_for_cb = q_vec
                 lams_all.append(torch.ones(z.shape[0], device=z.device))
 
-            # Straight-through estimator + scale-matched commitment loss (sum over latent dim)
-            q_st = res + (q_vec - res).detach()
+            # Clean codebook + encoder commitment losses without double-differentiating res inside q_for_cb
             commit_loss = commit_loss + (
-                ((q_vec - res.detach()) ** 2).sum(dim=-1).mean()
+                ((q_for_cb - res.detach()) ** 2).sum(dim=-1).mean()
                 + 0.25 * ((res - q_vec.detach()) ** 2).sum(dim=-1).mean()
             )
-            z_q_total = z_q_total + q_st
+            q_sum = q_sum + q_vec
             next_res = res - q_vec.detach()
 
-            # Measure |cos(q_vec, next_res)|
-            cos_val = F.cosine_similarity(q_vec.detach(), next_res.detach(), dim=-1).abs()
+            # Measure |cos(e_chosen, next_res)| safely even if lam == 0
+            ref_dir = F.normalize(cb[c_idx].detach(), p=2, dim=-1)
+            cos_val = F.cosine_similarity(ref_dir, next_res.detach(), dim=-1).abs()
             orth_cos_all.append(cos_val)
             codes_all.append(c_idx)
             res = next_res
 
+        # Standard 1x straight-through estimator across residual sum
+        z_q_total = z + (q_sum - z).detach()
         codes_tensor = torch.stack(codes_all, dim=1)
         lams_tensor = torch.stack(lams_all, dim=1)
         orth_tensor = torch.stack(orth_cos_all, dim=1).mean(dim=1)
@@ -263,9 +289,26 @@ class NeuralRQTokenizer(nn.Module):
         z = self.encoder(x)
         z_q, codes, lams, commit_loss, orth = self.quantize(z, scale_edges=scale_edges)
         x_hat = self.decoder(z_q)
-        # Sum-reduced squared L2 reconstruction loss matched to latent commitment scale
         recon_loss = ((x_hat - x) ** 2).sum(dim=-1).mean()
         return x_hat, recon_loss, commit_loss, codes, lams, orth
+
+
+def compute_scale_edges(model: NeuralRQTokenizer, x_train_t: torch.Tensor):
+    was_training = model.training
+    model.eval()
+    with torch.no_grad():
+        _, _, _, _, train_lams, _ = model(x_train_t, scale_edges=None)
+        lams_np = train_lams.cpu().numpy()
+        edges_list = []
+        for lvl in range(NUM_LEVELS):
+            qs = np.linspace(0.0, 1.0, SCALE_BINS + 1)
+            edges = np.quantile(lams_np[:, lvl], qs).astype(np.float32)
+            if edges[-1] <= edges[0]:
+                edges = np.linspace(0.0, 1.5, SCALE_BINS + 1).astype(np.float32)
+            edges_list.append(edges)
+    if was_training:
+        model.train()
+    return edges_list
 
 
 def train_neural_tokenizer(
@@ -277,11 +320,7 @@ def train_neural_tokenizer(
     epochs: int = 80,
 ):
     set_seed(SEED + (1 if scale_aware else 0))
-    # Causal domain-mean centering (computed strictly on train_mask, zero future leakage)
-    # Removes anisotropy cone of sentence embeddings so Level-1 codebooks partition real variance
-    mu_pre = embs[train_mask].mean(axis=0, keepdims=True).astype(np.float32)
-    std_pre = float(np.sqrt(np.mean((embs[train_mask] - mu_pre) ** 2)) + 1e-6)
-    x_all_norm = ((embs - mu_pre) / std_pre).astype(np.float32)
+    x_all_norm, mu_pre, std_pre = causal_standardize(embs, train_mask)
 
     model = NeuralRQTokenizer(
         in_dim=embs.shape[1],
@@ -294,15 +333,13 @@ def train_neural_tokenizer(
     x_train_t = torch.from_numpy(x_all_norm[train_mask]).to(device)
     x_all_t = torch.from_numpy(x_all_norm).to(device)
 
-    # Warmup encoder 20 epochs with plain AE before K-Means codebook initialization
     opt_warm = torch.optim.AdamW(model.parameters(), lr=3e-3, weight_decay=1e-4)
     bs = min(256, max(32, len(x_train_t) // 8))
     for _ in range(20):
         perm = torch.randperm(len(x_train_t), device=device)
         for start in range(0, len(x_train_t), bs):
             bx = x_train_t[perm[start:start + bs]]
-            z = model.encoder(bx)
-            xh = model.decoder(z)
+            xh = model.decoder(model.encoder(bx))
             loss = ((xh - bx) ** 2).sum(dim=-1).mean()
             opt_warm.zero_grad()
             loss.backward()
@@ -310,25 +347,27 @@ def train_neural_tokenizer(
 
     model.init_codebooks_kmeans(x_train_t)
 
-    # Joint fine-tuning with balanced commitment weight + periodic dead-code revival (TIGER/SoundStream)
     opt = torch.optim.AdamW(model.parameters(), lr=1.5e-3, weight_decay=1e-4)
     model.train()
+    qat_edges = None
     for ep in range(epochs):
+        # Quantization-aware scale adaptation in final 20 epochs so training matches discrete B=16 eval
+        if scale_aware and ep in (60, 70):
+            qat_edges = compute_scale_edges(model, x_train_t)
+
         perm = torch.randperm(len(x_train_t), device=device)
         for start in range(0, len(x_train_t), bs):
             bx = x_train_t[perm[start:start + bs]]
-            _, recon_l, commit_l, _, _, _ = model(bx)
+            _, recon_l, commit_l, _, _, _ = model(bx, scale_edges=qat_edges)
             loss = recon_l + 0.08 * commit_l
             opt.zero_grad()
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 2.0)
             opt.step()
 
-        # Dead-code revival every 10 epochs (re-seed unused centroids from random training residuals)
         if ep in (10, 20, 30, 40, 50):
             with torch.no_grad():
-                z_cur = model.encoder(x_train_t)
-                res_cur = z_cur.clone()
+                res_cur = model.encoder(x_train_t).clone()
                 for lvl in range(NUM_LEVELS):
                     cb = model.codebooks[lvl]
                     if scale_aware:
@@ -349,31 +388,17 @@ def train_neural_tokenizer(
                         if scale_aware:
                             repl = F.normalize(repl, p=2, dim=-1)
                         model.codebooks[lvl].data[dead] = repl
-                    # Advance residual for next level
                     if scale_aware:
                         e_c = F.normalize(model.codebooks[lvl], p=2, dim=-1)[c_idx]
-                        lam = (res_cur * e_c).sum(dim=-1, keepdim=True).clamp(min=0.02, max=12.0)
+                        lam = (res_cur * e_c).sum(dim=-1, keepdim=True).clamp(min=0.0, max=12.0)
                         res_cur = res_cur - lam * e_c
                     else:
                         res_cur = res_cur - model.codebooks[lvl][c_idx]
 
-    # Fit scalar quantile bin edges strictly on training items for SRQ-VAE
     model.eval()
-    scale_edges = None
+    scale_edges = compute_scale_edges(model, x_train_t) if scale_aware else None
     with torch.no_grad():
-        _, _, _, _, train_lams, _ = model(x_train_t, scale_edges=None)
-        if scale_aware:
-            lams_np = train_lams.cpu().numpy()
-            scale_edges = []
-            for lvl in range(NUM_LEVELS):
-                qs = np.linspace(0.0, 1.0, SCALE_BINS + 1)
-                edges = np.quantile(lams_np[:, lvl], qs).astype(np.float32)
-                if edges[-1] <= edges[0]:
-                    edges = np.linspace(0.05, 1.5, SCALE_BINS + 1).astype(np.float32)
-                scale_edges.append(edges)
-
         x_hat_norm, _, _, codes_t, lams_t, orth_t = model(x_all_t, scale_edges=scale_edges)
-        # De-normalize x_hat back into original embedding space for exact apples-to-apples MSE vs RQ-KMeans
         x_hat_orig = x_hat_norm.cpu().numpy() * std_pre + mu_pre
         codes = codes_t.cpu().numpy().astype(np.int32)
         lams_all_np = lams_t.cpu().numpy()
@@ -395,8 +420,6 @@ def train_neural_tokenizer(
 def build_hybrid_collab_sid(
     srq_codes: np.ndarray,
     srq_bins: np.ndarray,
-    srq_mse: np.ndarray,
-    srq_orth: np.ndarray,
     embs: np.ndarray,
     inter_df: pd.DataFrame,
     items_df: pd.DataFrame,
@@ -405,9 +428,10 @@ def build_hybrid_collab_sid(
 ):
     """
     Hybrid Collab-Residual SID:
-      - Level 1 & 2: Orthogonal semantic codes from SRQ-VAE (zero-shot Day-0 semantic structure)
-      - Level 3: Collaborative SVD cluster trained strictly on interactions with window <= cutoff_window,
-        with a causal Ridge semantic->collab imputer for post-cutoff Day-0 cold items.
+      - Level 1 & 2: Orthogonal semantic codes from SRQ-VAE
+      - Level 3: Collaborative SVD cluster fit strictly on interactions with window <= cutoff_window,
+        with causal Ridge semantic->collab imputation for unseen cold items.
+      - Level-3 scale bin is zeroed cleanly; 3-level semantic MSE/orthogonality are marked None (N/A).
     """
     n_items = len(items_df)
     pre_inter = inter_df[inter_df["window"] <= cutoff_window]
@@ -423,17 +447,14 @@ def build_hybrid_collab_sid(
     collab_raw = svd.fit_transform(mat).astype(np.float32)
 
     train_mask = (items_df["first_seen_window"] <= cutoff_window).to_numpy()
-    # Normalize non-zero collaborative rows
     row_norms = np.linalg.norm(collab_raw, axis=1, keepdims=True)
     has_collab = (row_norms.squeeze(-1) > 1e-6) & train_mask
     collab_norm = np.zeros_like(collab_raw)
     collab_norm[has_collab] = collab_raw[has_collab] / (row_norms[has_collab] + 1e-8)
 
-    # Fit causal Ridge regression mapping semantic emb -> collaborative space strictly on pre-cutoff items
     ridge = Ridge(alpha=5.0, random_state=SEED)
     ridge.fit(embs[has_collab], collab_norm[has_collab])
 
-    # For pre-cutoff items with collaborative data, use true collab vector; for cold items, use causal imputed vector
     collab_final = collab_norm.copy()
     cold_mask = ~has_collab
     if np.any(cold_mask):
@@ -441,7 +462,6 @@ def build_hybrid_collab_sid(
         p_norm = np.linalg.norm(pred_c, axis=1, keepdims=True) + 1e-8
         collab_final[cold_mask] = pred_c / p_norm
 
-    # Fit Level-3 collaborative K-Means strictly on pre-cutoff items
     n_clusters = min(k_size, max(2, int(has_collab.sum()) // 2))
     km = KMeans(n_clusters=n_clusters, n_init=10, random_state=SEED + 77)
     km.fit(collab_final[has_collab])
@@ -449,23 +469,25 @@ def build_hybrid_collab_sid(
 
     codes = srq_codes.copy()
     codes[:, 2] = c3
-    return codes, srq_bins.copy(), srq_mse.copy(), srq_orth.copy()
+    hyb_bins = srq_bins.copy()
+    hyb_bins[:, 2] = 0
+    return codes, hyb_bins
 
 
 def evaluate_drift_trajectory(
     items_df: pd.DataFrame,
     codes: np.ndarray,
-    mse_per_item: np.ndarray,
-    orth_per_item: np.ndarray,
+    mse_per_item,
+    orth_per_item,
     k_size: int,
     cutoff_window: int,
 ):
-    """Evaluate codebook utilization, collision drift, orthogonality, and OOD MSE across T_4..T_12."""
+    """Evaluate codebook utilization, collision drift, orthogonality, and OOD MSE respecting cutoff_window."""
     fs = items_df["first_seen_window"].to_numpy()
     trajectory = []
     for w in range(4, 13):
         cum_mask = fs <= w
-        post_mask = (fs > 4) & (fs <= w)
+        post_cut_mask = (fs > cutoff_window) & (fs <= w)
         c_cum = codes[cum_mask]
         active_l1 = int(len(np.unique(c_cum[:, 0])))
         active_l2 = int(len(np.unique(c_cum[:, 1])))
@@ -474,34 +496,36 @@ def evaluate_drift_trajectory(
         rec = {
             "window": w,
             "cum_items": int(cum_mask.sum()),
-            "post_cutoff_items": int(post_mask.sum()),
+            "post_cutoff_items": int(post_cut_mask.sum()),
             "l1_active_pct": round(100.0 * active_l1 / k_size, 2),
             "l2_active_pct": round(100.0 * active_l2 / k_size, 2),
             "l3_active_pct": round(100.0 * active_l3 / k_size, 2),
             "l1_entropy_norm": round(compute_entropy_norm(c_cum[:, 0], k_size), 4),
             "cum_collision_pct": round(100.0 * compute_collision_rate(c_cum), 2),
-            "post_cutoff_collision_pct": round(100.0 * compute_collision_rate(codes[post_mask]), 2) if post_mask.any() else 0.0,
-            "mean_abs_cos_orth": round(float(np.mean(orth_per_item[cum_mask])), 4),
-            "cum_recon_mse": round(float(np.mean(mse_per_item[cum_mask])), 6),
-            "post_recon_mse": round(float(np.mean(mse_per_item[post_mask])), 6) if post_mask.any() else round(float(np.mean(mse_per_item[cum_mask])), 6),
+            "post_cutoff_collision_pct": round(100.0 * compute_collision_rate(codes[post_cut_mask]), 2) if post_cut_mask.any() else 0.0,
+            "mean_abs_cos_orth": round(float(np.mean(orth_per_item[cum_mask])), 4) if orth_per_item is not None else None,
+            "cum_recon_mse": round(float(np.mean(mse_per_item[cum_mask])), 6) if mse_per_item is not None else None,
         }
         trajectory.append(rec)
 
-    pre_mask = fs <= 4
-    ood_mask = fs > 4
+    pre_mask = fs <= cutoff_window
+    ood_mask = fs > cutoff_window
+    post_t8_mask = fs >= 9
+
     summary = {
         "cutoff_window": cutoff_window,
         "codebook_k": k_size,
         "t4_collision_pct": trajectory[0]["cum_collision_pct"],
         "t12_collision_pct": trajectory[-1]["cum_collision_pct"],
         "collision_drift_delta_pp": round(trajectory[-1]["cum_collision_pct"] - trajectory[0]["cum_collision_pct"], 2),
-        "t12_post_collision_pct": trajectory[-1]["post_cutoff_collision_pct"],
+        "t12_post_cutoff_collision_pct": trajectory[-1]["post_cutoff_collision_pct"],
+        "t9_t12_new_items_collision_pct": round(100.0 * compute_collision_rate(codes[post_t8_mask]), 2) if post_t8_mask.any() else 0.0,
         "t12_l1_active_pct": trajectory[-1]["l1_active_pct"],
         "t12_l1_entropy_norm": trajectory[-1]["l1_entropy_norm"],
-        "mean_abs_cos_orth_all": round(float(np.mean(orth_per_item)), 4),
-        "pre_cutoff_mse": round(float(np.mean(mse_per_item[pre_mask])), 6),
-        "post_cutoff_mse": round(float(np.mean(mse_per_item[ood_mask])), 6) if ood_mask.any() else 0.0,
-        "mse_drift_ratio": round(float(np.mean(mse_per_item[ood_mask]) / (np.mean(mse_per_item[pre_mask]) + 1e-12)), 3) if ood_mask.any() else 1.0,
+        "mean_abs_cos_orth_all": round(float(np.mean(orth_per_item)), 4) if orth_per_item is not None else None,
+        "pre_cutoff_mse": round(float(np.mean(mse_per_item[pre_mask])), 6) if mse_per_item is not None else None,
+        "post_cutoff_mse": round(float(np.mean(mse_per_item[ood_mask])), 6) if (mse_per_item is not None and ood_mask.any()) else None,
+        "mse_drift_ratio": round(float(np.mean(mse_per_item[ood_mask]) / (np.mean(mse_per_item[pre_mask]) + 1e-12)), 3) if (mse_per_item is not None and ood_mask.any()) else None,
         "trajectory": trajectory,
     }
     return summary
@@ -527,7 +551,7 @@ def main():
     t0 = time.time()
     set_seed(SEED)
     device = get_device()
-    print(f"Phase 2 running on device={device} using embedding model={EMBED_MODEL}")
+    print(f"Phase 2 (v2) running on device={device} using embedding model={EMBED_MODEL}")
 
     st_model = SentenceTransformer(EMBED_MODEL, device=str(device))
     all_metrics = {}
@@ -538,7 +562,7 @@ def main():
         inter_df = pd.read_parquet(os.path.join(d_dir, "interactions.parquet"))
         k_size = get_codebook_k(len(items_df))
 
-        print(f"\n=== [{domain}] Encoding {len(items_df)} items (K={k_size}, L={NUM_LEVELS}) ===")
+        print(f"\n=== [{domain}] Items={len(items_df)} (K={k_size}, L={NUM_LEVELS}) ===")
         embs = extract_or_load_embeddings(domain, items_df, st_model)
 
         domain_results = {"codebook_k": k_size, "n_items": len(items_df), "methods": {}}
@@ -547,7 +571,7 @@ def main():
             train_mask = (items_df["first_seen_window"] <= cutoff).to_numpy()
             print(f"  [{domain} | {regime}] Fitting 4 tokenizers on {int(train_mask.sum())}/{len(items_df)} causal items...")
 
-            # 1. RQ-KMeans
+            # 1. RQ-KMeans (causally centered)
             c_km, b_km, mse_km, orth_km = fit_rq_kmeans(embs, train_mask, k_size)
             save_sids(os.path.join(d_dir, f"sids_rq_kmeans_{regime}.parquet"), items_df, c_km, b_km)
             domain_results["methods"][f"rq_kmeans_{regime}"] = evaluate_drift_trajectory(
@@ -563,7 +587,7 @@ def main():
                 items_df, c_rq, mse_rq, orth_rq, k_size, cutoff
             )
 
-            # 3. SRQ-VAE (SIGER scale-aware orthogonal)
+            # 3. SRQ-VAE (SIGER scale-aware orthogonal + QAT discrete scales)
             c_srq, b_srq, mse_srq, orth_srq = train_neural_tokenizer(
                 embs, train_mask, k_size, scale_aware=True, device=device, epochs=80
             )
@@ -573,31 +597,45 @@ def main():
             )
 
             # 4. Hybrid Collab-Residual SID (SRQ L1-L2 + Causal SVD Collab L3)
-            c_hyb, b_hyb, mse_hyb, orth_hyb = build_hybrid_collab_sid(
-                c_srq, b_srq, mse_srq, orth_srq, embs, inter_df, items_df, cutoff, k_size
+            c_hyb, b_hyb = build_hybrid_collab_sid(
+                c_srq, b_srq, embs, inter_df, items_df, cutoff, k_size
             )
             save_sids(os.path.join(d_dir, f"sids_hybrid_sid_{regime}.parquet"), items_df, c_hyb, b_hyb)
             domain_results["methods"][f"hybrid_sid_{regime}"] = evaluate_drift_trajectory(
-                items_df, c_hyb, mse_hyb, orth_hyb, k_size, cutoff
+                items_df, c_hyb, None, None, k_size, cutoff
             )
+
+            # Quantify codebook ID stability across T8 refit on pre-cutoff items
+            if regime == "refitT8":
+                pre_t4_mask = (items_df["first_seen_window"] <= 4).to_numpy()
+                for m_name, c_refit in [
+                    ("rq_kmeans", c_km), ("rq_vae", c_rq), ("srq_vae", c_srq), ("hybrid_sid", c_hyb)
+                ]:
+                    c_froz = pd.read_parquet(os.path.join(d_dir, f"sids_{m_name}_frozenT4.parquet"))[
+                        ["c1", "c2", "c3"]
+                    ].to_numpy(dtype=np.int32)
+                    exact_stay = float(np.mean(np.all(c_froz[pre_t4_mask] == c_refit[pre_t4_mask], axis=1)))
+                    domain_results["methods"][f"{m_name}_refitT8"]["t4_sid_stability_pct"] = round(100.0 * exact_stay, 2)
 
         with open(os.path.join(d_dir, "tokenizer_drift_metrics.json"), "w", encoding="utf-8") as f:
             json.dump(domain_results, f, indent=2)
         all_metrics[domain] = domain_results
 
-        # Print compact summary table
-        print(f"  Summary [{domain}, Frozen T4]:")
-        for m in ["rq_kmeans_frozenT4", "rq_vae_frozenT4", "srq_vae_frozenT4", "hybrid_sid_frozenT4"]:
-            r = domain_results["methods"][m]
+        print(f"  Summary [{domain}, Frozen T4 vs Refit T8]:")
+        for m in ["rq_kmeans", "rq_vae", "srq_vae", "hybrid_sid"]:
+            f_r = domain_results["methods"][f"{m}_frozenT4"]
+            t8_r = domain_results["methods"][f"{m}_refitT8"]
+            orth_s = f"{f_r['mean_abs_cos_orth_all']:.4f}" if f_r["mean_abs_cos_orth_all"] is not None else "   N/A"
+            mse_s = f"{f_r['mse_drift_ratio']:.2f}x" if f_r["mse_drift_ratio"] is not None else "  N/A"
             print(
-                f"    {m:20s} | T4->T12 Coll: {r['t4_collision_pct']:5.2f}% -> {r['t12_collision_pct']:5.2f}% "
-                f"(+{r['collision_drift_delta_pp']:5.2f}pp) | L1 Ent: {r['t12_l1_entropy_norm']:.3f} | "
-                f"|cos|: {r['mean_abs_cos_orth_all']:.4f} | OOD MSE ratio: {r['mse_drift_ratio']:.2f}x"
+                f"    {m:11s} | T4->T12: {f_r['t4_collision_pct']:5.2f}% -> {f_r['t12_collision_pct']:5.2f}% "
+                f"(+{f_r['collision_drift_delta_pp']:5.2f}pp) | RefitT8: {t8_r['t12_collision_pct']:5.2f}% | "
+                f"L1 Ent: {f_r['t12_l1_entropy_norm']:.3f} | |cos|: {orth_s} | OOD MSE: {mse_s}"
             )
 
     with open(os.path.join(RESULTS_ROOT, "phase2_tokenizer_drift_all.json"), "w", encoding="utf-8") as f:
         json.dump(all_metrics, f, indent=2)
-    print(f"\n=== PHASE 2 COMPLETE in {time.time() - t0:.1f}s ===")
+    print(f"\n=== PHASE 2 (v2) COMPLETE in {time.time() - t0:.1f}s ===")
 
 
 if __name__ == "__main__":

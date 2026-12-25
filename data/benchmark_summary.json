@@ -6,16 +6,17 @@
     "items_pre_cutoff_T1_T4": 1919,
     "items_post_cutoff_T5_T12": 3579,
     "interactions_total": 50314,
-    "interactions_T1_T4": 16772,
-    "interactions_T5_T12": 33542,
+    "interactions_T1_T4": 16783,
+    "interactions_T5_T12": 33531,
     "eval_cohort_counts": {
-      "torso": 12141,
-      "recent_warm": 11969,
-      "day0_cold": 7505,
-      "head_repeat": 1927
+      "torso": 12131,
+      "recent_warm": 11966,
+      "day0_cold": 7508,
+      "head_repeat": 1926
     },
     "time_min": "2011-09-13 00:00:00",
-    "time_max": "2018-01-08 00:00:00"
+    "time_max": "2018-01-08 00:00:00",
+    "zero_boundary_overlap_verified": true
   },
   "media": {
     "domain": "media",
@@ -24,33 +25,35 @@
     "items_pre_cutoff_T1_T4": 1001,
     "items_post_cutoff_T5_T12": 569,
     "interactions_total": 254424,
-    "interactions_T1_T4": 84808,
-    "interactions_T5_T12": 169616,
+    "interactions_T1_T4": 84818,
+    "interactions_T5_T12": 169606,
     "eval_cohort_counts": {
-      "day0_cold": 67568,
-      "torso": 55272,
-      "recent_warm": 37369,
-      "head_repeat": 9407
+      "day0_cold": 67426,
+      "torso": 55263,
+      "recent_warm": 37511,
+      "head_repeat": 9406
     },
     "time_min": "1998-07-28 00:00:00",
-    "time_max": "2018-01-07 00:00:00"
+    "time_max": "2018-01-07 00:00:00",
+    "zero_boundary_overlap_verified": true
   },
   "knowledge": {
     "domain": "knowledge",
-    "users": 3406,
-    "items_total": 5244,
-    "items_pre_cutoff_T1_T4": 2337,
-    "items_post_cutoff_T5_T12": 2907,
-    "interactions_total": 95430,
-    "interactions_T1_T4": 31810,
-    "interactions_T5_T12": 63620,
+    "users": 3380,
+    "items_total": 5191,
+    "items_pre_cutoff_T1_T4": 2314,
+    "items_post_cutoff_T5_T12": 2877,
+    "interactions_total": 91428,
+    "interactions_T1_T4": 30540,
+    "interactions_T5_T12": 60888,
     "eval_cohort_counts": {
-      "torso": 23420,
-      "recent_warm": 20176,
-      "head_repeat": 12496,
-      "day0_cold": 7528
+      "torso": 22723,
+      "recent_warm": 18053,
+      "head_repeat": 11742,
+      "day0_cold": 8370
     },
     "time_min": "2019-01-01 00:00:00",
-    "time_max": "2026-12-22 00:00:00"
+    "time_max": "2026-12-22 00:00:00",
+    "zero_boundary_overlap_verified": true
   }
 }

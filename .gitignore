@@ -2,6 +2,8 @@ __pycache__/
 *.py[cod]
 .DS_Store
 .venv/
+uv.lock
+raw_data/
 *.egg-info/
 dist/
 build/
