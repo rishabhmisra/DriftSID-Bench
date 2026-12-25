@@ -1,0 +1,41 @@
+Dual License for DriftSID-Bench
+=================================
+
+1. Source Code, Evaluation Harness, Scripts, and Reference Models (MIT License)
+-------------------------------------------------------------------------------
+Copyright (c) 2026 Rishabh Misra
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+2. Compiled Dataset Shards, Semantic Embeddings, and Splits (CC BY 4.0)
+-----------------------------------------------------------------------
+The curated DriftSID-Bench dataset splits, Parquet shards, and precomputed
+BAAI/bge-small-en-v1.5 embeddings are released under the Creative Commons
+Attribution 4.0 International License (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
+
+Upstream Source Attributions (100% Permissive):
+- Fashion domain: Derived from RentTheRunway Clothing Fit Dataset
+  (Misra, Wan & McAuley, RecSys 2018), licensed under CC BY 4.0.
+- Media domain: Derived from IMDb Spoiler / Movie Reviews Dataset
+  (Misra, 2019), licensed under CC BY 4.0.
+- Knowledge domain: Derived from OpenAlex Scholarly Metadata Graph
+  (Priem et al., 2022; 2019-2026 Artificial Intelligence subfield),
+  released into the public domain under CC0-1.0.
+- Semantic encoder: BAAI/bge-small-en-v1.5, licensed under the MIT License.

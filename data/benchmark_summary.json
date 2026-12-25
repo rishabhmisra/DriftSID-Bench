@@ -1,0 +1,56 @@
+{
+  "fashion": {
+    "domain": "fashion",
+    "users": 5591,
+    "items_total": 5498,
+    "items_pre_cutoff_T1_T4": 1919,
+    "items_post_cutoff_T5_T12": 3579,
+    "interactions_total": 50314,
+    "interactions_T1_T4": 16772,
+    "interactions_T5_T12": 33542,
+    "eval_cohort_counts": {
+      "torso": 12141,
+      "recent_warm": 11969,
+      "day0_cold": 7505,
+      "head_repeat": 1927
+    },
+    "time_min": "2011-09-13 00:00:00",
+    "time_max": "2018-01-08 00:00:00"
+  },
+  "media": {
+    "domain": "media",
+    "users": 14022,
+    "items_total": 1570,
+    "items_pre_cutoff_T1_T4": 1001,
+    "items_post_cutoff_T5_T12": 569,
+    "interactions_total": 254424,
+    "interactions_T1_T4": 84808,
+    "interactions_T5_T12": 169616,
+    "eval_cohort_counts": {
+      "day0_cold": 67568,
+      "torso": 55272,
+      "recent_warm": 37369,
+      "head_repeat": 9407
+    },
+    "time_min": "1998-07-28 00:00:00",
+    "time_max": "2018-01-07 00:00:00"
+  },
+  "knowledge": {
+    "domain": "knowledge",
+    "users": 3406,
+    "items_total": 5244,
+    "items_pre_cutoff_T1_T4": 2337,
+    "items_post_cutoff_T5_T12": 2907,
+    "interactions_total": 95430,
+    "interactions_T1_T4": 31810,
+    "interactions_T5_T12": 63620,
+    "eval_cohort_counts": {
+      "torso": 23420,
+      "recent_warm": 20176,
+      "head_repeat": 12496,
+      "day0_cold": 7528
+    },
+    "time_min": "2019-01-01 00:00:00",
+    "time_max": "2026-12-22 00:00:00"
+  }
+}

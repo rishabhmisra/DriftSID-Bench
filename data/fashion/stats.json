@@ -1,0 +1,18 @@
+{
+  "domain": "fashion",
+  "users": 5591,
+  "items_total": 5498,
+  "items_pre_cutoff_T1_T4": 1919,
+  "items_post_cutoff_T5_T12": 3579,
+  "interactions_total": 50314,
+  "interactions_T1_T4": 16772,
+  "interactions_T5_T12": 33542,
+  "eval_cohort_counts": {
+    "torso": 12141,
+    "recent_warm": 11969,
+    "day0_cold": 7505,
+    "head_repeat": 1927
+  },
+  "time_min": "2011-09-13 00:00:00",
+  "time_max": "2018-01-08 00:00:00"
+}

@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "driftsid-bench"
+version = "1.0.0"
+description = "DriftSID-Bench: Longitudinal Benchmark for Semantic-ID Codebook Drift, Head-vs-Cold Trade-Offs, and Generative Recommendation"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Rishabh Misra", email = "rishabhmisra33@gmail.com"}]
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "pyarrow>=14.0",
+    "scikit-learn>=1.4",
+    "scipy>=1.11",
+    "torch>=2.2",
+]
+
+[project.optional-dependencies]
+embeddings = ["sentence-transformers>=3.0"]
+plots = ["matplotlib>=3.8"]
+
+[project.urls]
+Homepage = "https://rishabhmisra.github.io/datasets/driftsid-bench/"
+Repository = "https://github.com/rishabhmisra/DriftSID-Bench"
+Dataset = "https://huggingface.co/datasets/rishabhmisra/driftsid-bench"

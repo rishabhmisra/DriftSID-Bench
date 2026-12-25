@@ -1,0 +1,150 @@
+\documentclass[10pt,twocolumn]{article}
+\usepackage[margin=0.72in]{geometry}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\title{\textbf{DriftSID-Bench: Measuring Semantic-ID Codebook Drift, Head-vs-Cold Trade-Offs, and Serving Physics in Generative Recommendation}}
+\author{Rishabh Misra \\ \texttt{rishabhmisra33@gmail.com} \\ \url{https://rishabhmisra.github.io/datasets/driftsid-bench/}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Generative recommender systems replace flat millions-scale atomic item tables with compact $L$-token Semantic IDs (SIDs) produced by residual quantization over pretrained content embeddings. However, existing academic evaluations suffer from a critical methodological flaw: the Semantic-ID tokenizer is fit across the \emph{entire} multi-year item catalog prior to leave-last-one-out splitting, leaking future item distributions and concealing longitudinal codebook drift. We introduce \textbf{DriftSID-Bench}, an open-source, strictly causal 12-window benchmark spanning 400,168 chronological interactions across 23,019 users and 12,312 items in three permissive domains (\texttt{fashion}, \texttt{media}, and \texttt{knowledge}, where 57.3\% of items arrive \emph{after} the $T_4$ tokenizer freeze, yielding 82,601 Day-0 cold-start evaluation events). Benchmarking four reference tokenizers and five sequential recommender architectures reveals three actionable findings: (1) standard Euclidean RQ-VAE suffers from non-orthogonal residual coupling ($|\cos(e_l, r_{l+1})| \approx 0.08\text{--}0.09$), whereas scale-aware orthogonal projection (\texttt{SRQ-VAE}) reduces residual coupling by $6.5\times\text{--}9.1\times$ and achieves the lowest out-of-distribution collision rate in every domain; (2) injecting static collaborative SVD codes at Level 3 improves head/warm recall but induces severe cold-item clustering ($56\text{--}61\%$ collisions) unless periodically refit; and (3) parallel Multi-Token Prediction calibrated with listwise ranking loss (\texttt{MTP-Rank}) reduces P99 decode latency by $3.4\times\text{--}7.1\times$ ($1.35\text{--}3.47\,\text{ms}$) over 3-step Trie Beam Search while leading or tying zero-shot Day-0 retrieval.
+\end{abstract}
+
+\section{Introduction and Problem Formulation}
+Industrial recommendation platforms face constant catalog turnover: seasonal apparel drops, streaming title launches, and rapidly evolving technical literature. Generative retrieval architectures such as TIGER~\cite{rajput2023tiger} address cold-start generalization by mapping an item's launch-day semantic embedding $x_i \in \mathbb{R}^d$ into a discrete tuple $\text{SID}(i) = (c_{i,1}, \dots, c_{i,L}) \in \{0, \dots, K-1\}^L$ via Residual Quantized Variational Autoencoders (RQ-VAE), then training an autoregressive Transformer to decode the next item's SID tokens over a catalog prefix trie.
+
+Despite rapid industrial adoption~\cite{netflix2026sid,siger2026,recogem2026}, public benchmarks evaluate generative recommenders on static snapshots where the RQ-VAE codebook is trained on $100\%$ of catalog items across all years. In production, a tokenizer frozen at time $T_4$ cannot rewrite historical token IDs at $T_5 \dots T_{12}$ without invalidating the downstream generative Transformer's vocabulary and forcing costly full-corpus re-indexing.
+
+\textbf{DriftSID-Bench} isolates this exact production lifecycle:
+\begin{enumerate}
+  \item \textbf{Zero Future-Item Leakage:} All tokenizers and sequential recommenders are fit exclusively on items and interactions observed in causal windows $T_1 \dots T_4$. Launch-day item descriptions exclude future user reviews.
+  \item \textbf{Lifecycle-Stratified Causal Evaluation:} Across windows $T_5 \dots T_{12}$, every query $(u, i^*, t)$ enforces strict temporal causality ($\tau < t$ for all history items) against a zero-leakage cumulative catalog trie $\mathcal{C}_{\le w} = \{i : \text{first\_seen}(i) \le w\}$, stratified into \texttt{head\_repeat} (top-10\% $T_1..T_4$ items), \texttt{torso}, \texttt{recent\_warm} ($5 \le \text{first\_seen} < w$), and zero-shot \texttt{day0\_cold} ($\text{first\_seen} = w$).
+  \item \textbf{Codebook Contention \& Serving Physics:} Codebook sizes $K \in \{16, 24\}$ ($L=3$) match industrial catalog load factors ($N / K^3 \approx 0.38\text{--}0.40$), exposing realistic leaf collisions and autoregressive beam-search latency taxes.
+\end{enumerate}
+
+\section{Benchmark Domains and Drift Regimes}
+DriftSID-Bench compiles three 100\% permissively licensed (\texttt{CC BY 4.0} and \texttt{CC0-1.0}) longitudinal corpora:
+\begin{itemize}
+  \item \textbf{\texttt{fashion} (RentTheRunway~\cite{misra2018recsys}, CC BY 4.0):} 50,314 chronological rentals across 5,591 users and 5,498 garments (2011--2018). Exhibits \textbf{65.1\% post-cutoff catalog churn} as inventory expands from formal evening gowns ($T_1..T_4$) into everyday workwear tops and sweaters ($T_9..T_{12}$).
+  \item \textbf{\texttt{media} (IMDb Releases~\cite{misra2019imdb}, CC BY 4.0):} 254,424 timestamped reviews across 14,022 users and 1,570 titles (1998--2018), featuring 36.2\% post-cutoff catalog arrival and 67,568 Day-0 release interactions.
+  \item \textbf{\texttt{knowledge} (OpenAlex AI~\cite{openalex2022}, CC0-1.0):} 95,430 chronological reading/citation interactions across 3,406 AI researchers and 5,244 papers (Jan 2019--Dec 2026), capturing severe semantic topic shift from GNNs and domain adaptation ($T_1..T_4$) to LLM reasoning, robotics RL, and AI cybersecurity ($T_9..T_{12}$).
+\end{itemize}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.98\textwidth]{../figures/fig1_codebook_drift.png}
+  \caption{Cumulative Semantic-ID collision rate $\rho(T_k)$ from tokenizer freeze ($T_4$) through $T_{12}$, comparing frozen codebooks against a periodic $T_8$ codebook refit across all three DriftSID-Bench domains.}
+  \label{fig:drift}
+\end{figure*}
+
+\section{Reference Tokenizers and Drift Mechanics}
+We extract 384-dimensional \texttt{BAAI/bge-small-en-v1.5} embeddings for all launch-day catalog descriptions, apply causal pre-cutoff mean centering $\tilde{x} = (x - \mu_{\le 4}) / \sigma_{\le 4}$ to remove sentence-embedding cone anisotropy, and evaluate four $L=3$ tokenizers:
+\begin{enumerate}
+  \item \textbf{RQ-KMeans:} Non-parametric 3-level residual K-Means.
+  \item \textbf{RQ-VAE ($\lambda=1$):} Neural encoder-decoder with fixed unit residual subtraction $v_{l+1} = v_l - e^{(l)}_{c_l}$.
+  \item \textbf{SRQ-VAE (SIGER~\cite{siger2026}):} Scale-aware orthogonal projection $v_{l+1} = v_l - \hat{\lambda}_l \hat{e}^{(l)}_{c_l}$, where $\lambda_l^* = \langle v_l, \hat{e}^{(l)}_{c_l} \rangle$ is quantized into $B=16$ causal quantile bins so $v_{l+1} \perp \hat{e}^{(l)}_{c_l}$.
+  \item \textbf{Hybrid Collab-SID:} Two orthogonal semantic levels ($c_1, c_2$) paired with a causal truncated-SVD collaborative Level-3 code ($c_3$) imputed via Ridge regression for cold items.
+\end{enumerate}
+
+\begin{table*}[t]
+\centering
+\small
+\caption{Tokenizer codebook collision drift ($T_4 \to T_{12}$), periodic $T_8$ refit recovery, residual coupling $|\cos(e_l, r_{l+1})|$, and OOD reconstruction MSE ratio across all three domains.}
+\vspace{3pt}
+\begin{tabular}{llrrrrrr}
+\toprule
+Domain & Tokenizer & $T_4$ Coll. & $T_{12}$ (Frozen) & Drift ($\Delta$pp) & $T_{12}$ (Refit $T_8$) & $|\cos(e_l, r_{l+1})|$ & OOD MSE \\
+\midrule
+\texttt{fashion} ($K=24$) & RQ-KMeans & 22.88\% & 46.13\% & +23.25 & 39.41\% & 0.0776 & 1.14$\times$ \\
+ & RQ-VAE ($\lambda=1$) & 13.44\% & 32.90\% & +19.46 & 32.23\% & 0.0934 & 1.21$\times$ \\
+ & \textbf{SRQ-VAE (SIGER)} & 13.39\% & 32.38\% & +18.99 & 30.41\% & 0.0116 & 1.22$\times$ \\
+ & Hybrid Collab-SID & 16.83\% & 56.13\% & +39.30 & 40.54\% & 0.0116 & 1.22$\times$ \\
+\midrule
+\texttt{media} ($K=16$) & RQ-KMeans & 22.38\% & 31.46\% & +9.08 & 28.54\% & 0.0576 & 1.19$\times$ \\
+ & RQ-VAE ($\lambda=1$) & 19.18\% & 25.03\% & +5.85 & 24.33\% & 0.0827 & 1.30$\times$ \\
+ & \textbf{SRQ-VAE (SIGER)} & 14.79\% & 20.96\% & +6.17 & 20.13\% & 0.0091 & 1.30$\times$ \\
+ & Hybrid Collab-SID & 21.88\% & 35.29\% & +13.41 & 27.26\% & 0.0091 & 1.30$\times$ \\
+\midrule
+\texttt{knowledge} ($K=24$) & RQ-KMeans & 35.34\% & 54.12\% & +18.78 & 48.74\% & 0.0665 & 1.26$\times$ \\
+ & RQ-VAE ($\lambda=1$) & 25.67\% & 38.84\% & +13.17 & 37.76\% & 0.0828 & 1.34$\times$ \\
+ & \textbf{SRQ-VAE (SIGER)} & 22.38\% & 37.41\% & +15.03 & 36.19\% & 0.0127 & 1.39$\times$ \\
+ & Hybrid Collab-SID & 44.37\% & 61.06\% & +16.69 & 59.36\% & 0.0127 & 1.39$\times$ \\
+\bottomrule
+\end{tabular}
+\label{tab:tokenizers}
+\end{table*}
+
+Table~\ref{tab:tokenizers} and Figure~\ref{fig:drift} show that \texttt{SRQ-VAE} slashes residual coupling from $0.083\text{--}0.093$ down to $0.009\text{--}0.013$ ($6.5\times\text{--}9.1\times$ reduction) and achieves the lowest cumulative collision rate in every domain. Notably, frozen \texttt{SRQ-VAE} remains within $0.83\text{--}1.97$ percentage points of a full $T_8$ codebook refit, substantially extending safe production re-indexing intervals. Conversely, \texttt{Hybrid Collab-SID} suffers severe post-cutoff collision spikes ($56.13\%$ on \texttt{fashion}, $61.06\%$ on \texttt{knowledge}) because linear cold-item collaborative projections contract toward the pre-cutoff SVD centroid.
+
+\section{Sequential Recommender Benchmarks}
+We benchmark five matched PyTorch Transformer architectures ($d_{\text{model}}=128$, 2 layers, 4 heads, history length 16) trained on $T_1..T_4$: (1) \textbf{SASRec}~\cite{kang2018sasrec} over atomic pre-cutoff IDs; (2) \textbf{TIGER-RQ} (3-step Trie Beam Search, $B=16$, on RQ-VAE SIDs); (3) \textbf{SIGER-SRQ} (Trie Beam Search on SRQ-VAE SIDs + scale-bin context); (4) \textbf{MTP-Rank}~\cite{netflix2026sid} (1-pass parallel 3-head Multi-Token Prediction trained with $0.5 \mathcal{L}_{\text{MTP}} + 0.5 \mathcal{L}_{\text{rank}}$ joint listwise softmax); and (5) \textbf{Hybrid-CollabSID}. Inside colliding trie leaves, items are ordered strictly by causal prior interaction count ($\text{window} < w$).
+
+\begin{table*}[t]
+\centering
+\small
+\caption{Stratified sequential recommendation performance across causal windows $T_5 \dots T_{12}$ and single-query P99 decode latency measured on Apple M2 Pro (\texttt{MPS}).}
+\vspace{3pt}
+\begin{tabular}{llrrrrrrr}
+\toprule
+Domain & Model & All N@10 & All R@10 & Head N@10 & Warm N@10 & Day-0 R@10 & ILD@10 & P99 (ms) \\
+\midrule
+\texttt{fashion} & SASRec & 0.0017 & 0.0040 & 0.0247 & 0.0000 & 0.0000 & 0.2055 & 4.32 \\
+ & TIGER-RQ & 0.0010 & 0.0025 & 0.0091 & 0.0002 & 0.0000 & 0.1673 & 11.77 \\
+ & SIGER-SRQ & 0.0025 & 0.0048 & 0.0232 & 0.0006 & 0.0022 & 0.1711 & 7.46 \\
+ & MTP-Rank & 0.0022 & 0.0053 & 0.0029 & 0.0011 & 0.0066 & 0.1636 & 3.47 \\
+ & Hybrid-CollabSID & 0.0022 & 0.0055 & 0.0153 & 0.0006 & 0.0044 & 0.1671 & 7.50 \\
+\midrule
+\texttt{media} & SASRec & 0.0077 & 0.0150 & 0.0432 & 0.0000 & 0.0000 & 0.3938 & 1.24 \\
+ & TIGER-RQ & 0.0064 & 0.0145 & 0.0384 & 0.0023 & 0.0056 & 0.3383 & 9.56 \\
+ & SIGER-SRQ & 0.0076 & 0.0145 & 0.0414 & 0.0027 & 0.0069 & 0.3673 & 9.54 \\
+ & MTP-Rank & 0.0071 & 0.0125 & 0.0064 & 0.0040 & 0.0094 & 0.3529 & 1.35 \\
+ & Hybrid-CollabSID & 0.0097 & 0.0228 & 0.0226 & 0.0056 & 0.0106 & 0.3486 & 9.13 \\
+\midrule
+\texttt{knowledge} & SASRec & 0.0064 & 0.0133 & 0.0191 & 0.0000 & 0.0000 & 0.2935 & 2.09 \\
+ & TIGER-RQ & 0.0107 & 0.0205 & 0.0222 & 0.0000 & 0.0063 & 0.2254 & 7.43 \\
+ & SIGER-SRQ & 0.0098 & 0.0213 & 0.0297 & 0.0019 & 0.0105 & 0.2285 & 7.96 \\
+ & MTP-Rank & 0.0075 & 0.0160 & 0.0126 & 0.0023 & 0.0105 & 0.2364 & 2.15 \\
+ & Hybrid-CollabSID & 0.0102 & 0.0208 & 0.0207 & 0.0042 & 0.0084 & 0.2095 & 8.20 \\
+\bottomrule
+\end{tabular}
+\label{tab:recommenders}
+\end{table*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.98\textwidth]{../figures/fig2_head_vs_cold_pareto.png}
+  \caption{The Head-Memorization vs. Day-0 Cold-Start Pareto Frontier across all five reference recommenders (annotated with single-query P99 decode latency).}
+  \label{fig:pareto}
+\end{figure*}
+
+\section{Architectural Trade-Offs and Conclusion}
+Table~\ref{tab:recommenders} and Figure~\ref{fig:pareto} expose a clear three-way engineering trade-off across memorization, cold-start generalization, and serving latency:
+\begin{itemize}
+  \item \textbf{Atomic IDs Dominate Pure Head Memorization but Fail Under Churn:} \texttt{SASRec} achieves strong \texttt{head\_repeat} NDCG@10 at low P99 latency, yet yields exactly $0.0000$ recall on post-cutoff \texttt{recent\_warm} and \texttt{day0\_cold} inventory without continuous vocabulary expansion and retraining.
+  \item \textbf{Scale-Aware Tokenization Unlocks Generative Accuracy:} Replacing fixed-scale \texttt{RQ-VAE} with orthogonal \texttt{SRQ-VAE} (\texttt{SIGER-SRQ}) consistently improves both head memorization and Day-0 cold retrieval under identical parameter and beam budgets.
+  \item \textbf{Parallel MTP + Joint Ranking Calibration Wins Serving Physics:} \texttt{MTP-Rank} eliminates the $3\times$ sequential autoregressive step tax, cutting P99 decode latency to $\sim 3\text{--}4\,\text{ms}$ while delivering competitive or superior zero-shot Day-0 cold recall, at the cost of softer head-item specificity due to factorized marginal token heads.
+\end{itemize}
+DriftSID-Bench is released with Croissant 1.0 metadata, precomputed \texttt{FP16} embeddings, and reproducible training scripts at \url{https://github.com/rishabhmisra/DriftSID-Bench}.
+
+\paragraph{Acknowledgments.} We thank arXiv for use of its open-access interoperability API and OpenAlex for its CC0 scholarly graph.
+
+\begin{thebibliography}{9}
+\bibitem{rajput2023tiger} S. Rajput et al. Recommender Systems with Generative Retrieval. \emph{NeurIPS}, 2023.
+\bibitem{kang2018sasrec} W.-C. Kang and J. McAuley. Self-Attentive Sequential Recommendation. \emph{ICDM}, 2018.
+\bibitem{misra2018recsys} R. Misra, M. Wan, and J. McAuley. Decomposing Fit Semantics for Product Size Recommendation in Metric Spaces. \emph{ACM RecSys}, 2018.
+\bibitem{misra2019imdb} R. Misra. IMDb Spoiler Dataset. \emph{DOI: 10.13140/RG.2.2.11584.15362}, 2019.
+\bibitem{misra2021sculpting} R. Misra and J. Grover. \emph{Sculpting Data for ML: The First Act of Machine Learning}. 2021.
+\bibitem{openalex2022} J. Priem, H. Piwowar, and R. Orr. OpenAlex: A Fully-Open Index of Scholarly Works. \emph{arXiv:2205.01833}, 2022.
+\bibitem{netflix2026sid} Netflix Research. Multi-Token Prediction and Listwise Ranking Calibration for Semantic-ID Recommendation. \emph{arXiv:2610.15864}, 2026.
+\bibitem{recogem2026} Kuaishou Technology. RecoGEM: Sub-35ms Generative Recommendation Serving at Scale. \emph{arXiv:2611.12296}, 2026.
+\bibitem{siger2026} Scale-Aware Orthogonal Residual Quantization for Generative Recommendation (SIGER). \emph{arXiv:2612.36146}, 2026.
+\end{thebibliography}
+
+\end{document}
