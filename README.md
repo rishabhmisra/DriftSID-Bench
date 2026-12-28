@@ -1,6 +1,6 @@
 # DriftSID-Bench: Longitudinal Benchmark for Semantic-ID Codebook Drift & Generative Recommendation
 
-**Benchmark Hub:** [rishabhmisra.github.io/datasets/driftsid-bench](https://rishabhmisra.github.io/datasets/driftsid-bench/) · **Hugging Face:** [rishabhmisra/driftsid-bench](https://huggingface.co/datasets/rishabhmisra/driftsid-bench) · **Kaggle:** [rmisra/driftsid-bench](https://www.kaggle.com/datasets/rmisra/driftsid-bench) · **Paper (PDF):** [driftsid_bench.pdf](paper/driftsid_bench.pdf) · **Croissant 1.0:** [croissant.json](croissant.json) · **Newsletter:** [AI Systems at Scale](https://byafterdays.substack.com)
+**Benchmark Hub:** [rishabhmisra.github.io/datasets/driftsid-bench](https://rishabhmisra.github.io/datasets/driftsid-bench/) · **Hugging Face:** [rishabhmisra/driftsid-bench](https://huggingface.co/datasets/rishabhmisra/driftsid-bench) · **Kaggle:** [rmisra/driftsid-bench](https://www.kaggle.com/datasets/rmisra/driftsid-bench) · **Paper (PDF):** [driftsid_bench.pdf](paper/driftsid_bench.pdf) · **Croissant 1.0:** [croissant.json](croissant.json) · **Newsletter:** [Sculpting Intelligence by Afterdays](https://byafterdays.substack.com)
 
 **DriftSID-Bench** is an open-source, strictly causal 12-window longitudinal benchmark (396,166 chronological interactions, 22,993 users, 12,259 catalog items, 57.3% post-cutoff catalog arrival, and 83,304 Day-0 cold-start evaluation events) built to measure three production failure modes hidden by static leave-last-one-out RecSys splits:
 

@@ -102,7 +102,7 @@ def build_markdown_readme(summary: dict, p2: dict, p3: dict, t8: dict, for_hf: b
             f"**Kaggle:** [rmisra/driftsid-bench](https://www.kaggle.com/datasets/rmisra/driftsid-bench) · "
             f"**Paper (PDF):** [driftsid_bench.pdf]({pdf_url}) · "
             f"**Croissant 1.0:** [croissant.json]({croissant_url}) · "
-            f"**Newsletter:** [AI Systems at Scale](https://byafterdays.substack.com)"
+            f"**Newsletter:** [Sculpting Intelligence by Afterdays](https://byafterdays.substack.com)"
         ),
         "",
         (
