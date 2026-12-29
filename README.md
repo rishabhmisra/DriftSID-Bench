@@ -1,6 +1,8 @@
 # DriftSID-Bench: Longitudinal Benchmark for Semantic-ID Codebook Drift & Generative Recommendation
 
-**Benchmark Hub:** [rishabhmisra.github.io/datasets/driftsid-bench](https://rishabhmisra.github.io/datasets/driftsid-bench/) · **Hugging Face:** [rishabhmisra/driftsid-bench](https://huggingface.co/datasets/rishabhmisra/driftsid-bench) · **Kaggle:** [rmisra/driftsid-bench](https://www.kaggle.com/datasets/rmisra/driftsid-bench) · **Paper (PDF):** [driftsid_bench.pdf](paper/driftsid_bench.pdf) · **Croissant 1.0:** [croissant.json](croissant.json) · **Newsletter:** [Sculpting Intelligence by Afterdays](https://byafterdays.substack.com)
+[![arXiv](https://img.shields.io/badge/arXiv-2612.42339-b31b1b.svg)](https://arxiv.org/abs/2612.42339) [![Hugging Face Dataset](https://img.shields.io/badge/Hugging%20Face-driftsid--bench-FFD21E.svg)](https://huggingface.co/datasets/rishabhmisra/driftsid-bench) [![Kaggle Dataset](https://img.shields.io/badge/Kaggle-driftsid--bench-20BEFF.svg)](https://www.kaggle.com/datasets/rmisra/driftsid-bench) [![License: MIT](https://img.shields.io/badge/Code-MIT-green.svg)](https://opensource.org/licenses/MIT) [![Data: CC BY 4.0](https://img.shields.io/badge/Data-CC%20BY%204.0-blue.svg)](https://creativecommons.org/licenses/by/4.0/)
+
+**arXiv Paper:** [arXiv:2612.42339](https://arxiv.org/abs/2612.42339) ([PDF](https://arxiv.org/pdf/2612.42339)) · **Benchmark Hub:** [rishabhmisra.github.io/datasets/driftsid-bench](https://rishabhmisra.github.io/datasets/driftsid-bench/) · **Interactive 3D Lab:** [semantic-id-explainer](https://rishabhmisra.github.io/labs/semantic-id-explainer/) · **Hugging Face:** [rishabhmisra/driftsid-bench](https://huggingface.co/datasets/rishabhmisra/driftsid-bench) · **Kaggle:** [rmisra/driftsid-bench](https://www.kaggle.com/datasets/rmisra/driftsid-bench) · **Croissant 1.0:** [croissant.json](croissant.json) · **Newsletter:** [Sculpting Intelligence by Afterdays](https://byafterdays.substack.com)
 
 **DriftSID-Bench** is an open-source, strictly causal 12-window longitudinal benchmark (396,166 chronological interactions, 22,993 users, 12,259 catalog items, 57.3% post-cutoff catalog arrival, and 83,304 Day-0 cold-start evaluation events) built to measure three production failure modes hidden by static leave-last-one-out RecSys splits:
 
@@ -120,7 +122,12 @@ All models use matched 2-layer causal Transformers (`d_model = 128`, `4` heads, 
   title={DriftSID-Bench: Measuring Semantic-ID Codebook Drift, Head-vs-Cold Trade-Offs,
          and Serving Physics in Generative Recommendation},
   author={Misra, Rishabh},
+  journal={arXiv preprint arXiv:2612.42339},
   year={2026},
-  url={https://rishabhmisra.github.io/datasets/driftsid-bench/}
+  eprint={2612.42339},
+  archivePrefix={arXiv},
+  primaryClass={cs.IR},
+  doi={10.48550/arXiv.2612.42339},
+  url={https://arxiv.org/abs/2612.42339}
 }
 ```

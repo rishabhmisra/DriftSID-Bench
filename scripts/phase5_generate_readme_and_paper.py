@@ -96,11 +96,14 @@ def build_markdown_readme(summary: dict, p2: dict, p3: dict, t8: dict, for_hf: b
     lines = [
         "# DriftSID-Bench: Longitudinal Benchmark for Semantic-ID Codebook Drift & Generative Recommendation",
         "",
+        "[![arXiv](https://img.shields.io/badge/arXiv-2612.42339-b31b1b.svg)](https://arxiv.org/abs/2612.42339)",
+        "",
         (
+            f"**arXiv Paper:** [arXiv:2612.42339](https://arxiv.org/abs/2612.42339) ([PDF](https://arxiv.org/pdf/2612.42339)) · "
             f"**Benchmark Hub:** [rishabhmisra.github.io/datasets/driftsid-bench](https://rishabhmisra.github.io/datasets/driftsid-bench/) · "
+            f"**Interactive 3D Lab:** [semantic-id-explainer](https://rishabhmisra.github.io/labs/semantic-id-explainer/) · "
             f"**Hugging Face:** [rishabhmisra/driftsid-bench](https://huggingface.co/datasets/rishabhmisra/driftsid-bench) · "
             f"**Kaggle:** [rmisra/driftsid-bench](https://www.kaggle.com/datasets/rmisra/driftsid-bench) · "
-            f"**Paper (PDF):** [driftsid_bench.pdf]({pdf_url}) · "
             f"**Croissant 1.0:** [croissant.json]({croissant_url}) · "
             f"**Newsletter:** [Sculpting Intelligence by Afterdays](https://byafterdays.substack.com)"
         ),
@@ -291,8 +294,13 @@ def build_markdown_readme(summary: dict, p2: dict, p3: dict, t8: dict, for_hf: b
         "  title={DriftSID-Bench: Measuring Semantic-ID Codebook Drift, Head-vs-Cold Trade-Offs,",
         "         and Serving Physics in Generative Recommendation},",
         "  author={Misra, Rishabh},",
+        "  journal={arXiv preprint arXiv:2612.42339},",
         "  year={2026},",
-        "  url={https://rishabhmisra.github.io/datasets/driftsid-bench/}",
+        "  eprint={2612.42339},",
+        "  archivePrefix={arXiv},",
+        "  primaryClass={cs.IR},",
+        "  doi={10.48550/arXiv.2612.42339},",
+        "  url={https://arxiv.org/abs/2612.42339}",
         "}",
         "```",
         "",
@@ -315,6 +323,7 @@ def build_hf_frontmatter() -> str:
         "  - text-ranking",
         "  - text-retrieval",
         "tags:",
+        "  - arxiv:2612.42339",
         "  - recommender-systems",
         "  - generative-recommendation",
         "  - semantic-id",

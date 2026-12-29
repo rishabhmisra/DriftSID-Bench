@@ -28,6 +28,7 @@ plots = ["matplotlib>=3.8", "typst>=0.12"]
 
 [project.urls]
 Homepage = "https://rishabhmisra.github.io/datasets/driftsid-bench/"
+Paper = "https://arxiv.org/abs/2612.42339"
 Repository = "https://github.com/rishabhmisra/DriftSID-Bench"
 Dataset = "https://huggingface.co/datasets/rishabhmisra/driftsid-bench"
 
