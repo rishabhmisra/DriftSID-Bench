@@ -690,7 +690,7 @@ def build_latex_manuscript(summary: dict, p2: dict, p3: dict, t8: dict) -> str:
   \\vspace{{0.68em}}
   {{\\normalsize\\bfseries Rishabh Misra\\par}}
   \\vspace{{0.18em}}
-  {{\\small \\texttt{{rishabhmisra33@gmail.com}} \\quad $\\cdot$ \\quad \\href{{https://rishabhmisra.github.io/datasets/driftsid-bench/}}{{\\texttt{{rishabhmisra.github.io/datasets/driftsid-bench}}}}\\par}}
+  {{\\small Afterdays LLC \\enspace $\\cdot$ \\enspace \\texttt{{rishabhmisra33@gmail.com}} \\enspace $\\cdot$ \\enspace \\href{{https://rishabhmisra.github.io/datasets/driftsid-bench/}}{{\\texttt{{rishabhmisra.github.io/datasets/driftsid-bench}}}}\\par}}
 \\end{{center}}
 \\vspace{{0.50em}}
 \\begin{{list}}{{}}{{\\setlength{{\\leftmargin}}{{0.46in}}\\setlength{{\\rightmargin}}{{0.46in}}\\setlength{{\\topsep}}{{0pt}}\\setlength{{\\partopsep}}{{0pt}}\\setlength{{\\parsep}}{{0pt}}}}
