@@ -145,7 +145,7 @@ configs:
 
 [![arXiv](https://img.shields.io/badge/arXiv-2612.42339-b31b1b.svg)](https://arxiv.org/abs/2612.42339)
 
-**arXiv Paper:** [arXiv:2612.42339](https://arxiv.org/abs/2612.42339) ([PDF](https://arxiv.org/pdf/2612.42339)) · **Benchmark Hub:** [rishabhmisra.github.io/datasets/driftsid-bench](https://rishabhmisra.github.io/datasets/driftsid-bench/) · **Interactive 3D Lab:** [semantic-id-explainer](https://rishabhmisra.github.io/labs/semantic-id-explainer/) · **GitHub Code:** [rishabhmisra/DriftSID-Bench](https://github.com/rishabhmisra/DriftSID-Bench) · **Kaggle:** [rmisra/driftsid-bench](https://www.kaggle.com/datasets/rmisra/driftsid-bench) · **Croissant 1.0:** [croissant.json](https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/croissant.json) · **Newsletter:** [Sculpting Intelligence by Afterdays](https://byafterdays.substack.com)
+**arXiv Paper:** [arXiv:2612.42339](https://arxiv.org/abs/2612.42339) ([PDF](https://arxiv.org/pdf/2612.42339)) · **Benchmark Hub:** [rishabhmisra.github.io/datasets/driftsid-bench](https://rishabhmisra.github.io/datasets/driftsid-bench/) · **Interactive 3D Lab:** [semantic-id-explainer](https://rishabhmisra.github.io/labs/semantic-id-explainer/) · **Hugging Face:** [rishabhmisra/driftsid-bench](https://huggingface.co/datasets/rishabhmisra/driftsid-bench) · **Kaggle:** [rmisra/driftsid-bench](https://www.kaggle.com/datasets/rmisra/driftsid-bench) · **Croissant 1.0:** [croissant.json](https://huggingface.co/datasets/rishabhmisra/driftsid-bench/resolve/main/croissant.json) · **Newsletter:** [Sculpting Intelligence by Afterdays](https://byafterdays.substack.com)
 
 **DriftSID-Bench** is an open-source, strictly causal 12-window longitudinal benchmark (396,166 chronological interactions, 22,993 users, 12,259 catalog items, 57.3% post-cutoff catalog arrival, and 83,304 Day-0 cold-start evaluation events) built to measure three production failure modes hidden by static leave-last-one-out RecSys splits:
 
@@ -205,15 +205,15 @@ Codebook sizes `K ∈ {16, 24}` with `L = 3` levels match industrial `N / K³ �
 | `fashion` (K=24) | RQ-KMeans | 68.47% | 82.99% | **+14.52** | 83.25% | 0.1332 | **1.02x** |
 | `fashion` | RQ-VAE (λ=1) | 51.69% | 69.41% | +17.72 | 70.63% | 0.1809 | 1.10x |
 | `fashion` | SRQ-VAE (SIGER) | 49.04% | **66.02%** | +16.98 | 66.99% | **0.0940** | 1.14x |
-| `fashion` | Hybrid Collab-SID | **30.90%** | 67.64% | +36.74 | **58.38%** | N/A | N/A |
+| `fashion` | Hybrid-CollabSID | **30.90%** | 67.64% | +36.74 | **58.38%** | N/A | N/A |
 | `media` (K=16) | RQ-KMeans | 23.38% | 32.17% | +8.79 | 27.52% | 0.0721 | **1.19x** |
 | `media` | RQ-VAE (λ=1) | 18.38% | 25.99% | **+7.61** | 24.01% | 0.0834 | 1.29x |
 | `media` | SRQ-VAE (SIGER) | **14.49%** | **22.10%** | **+7.61** | **21.72%** | **0.0125** | 1.32x |
-| `media` | Hybrid Collab-SID | 18.68% | 33.38% | +14.70 | 27.90% | N/A | N/A |
+| `media` | Hybrid-CollabSID | 18.68% | 33.38% | +14.70 | 27.90% | N/A | N/A |
 | `knowledge` (K=24) | RQ-KMeans | 34.01% | 52.03% | +18.02 | 51.84% | 0.0888 | **1.23x** |
 | `knowledge` | RQ-VAE (λ=1) | 26.40% | 41.03% | **+14.63** | 38.55% | 0.0847 | 1.34x |
 | `knowledge` | SRQ-VAE (SIGER) | **22.64%** | **38.64%** | +16.00 | **36.14%** | **0.0127** | 1.39x |
-| `knowledge` | Hybrid Collab-SID | 44.43% | 63.59% | +19.16 | 58.31% | N/A | N/A |
+| `knowledge` | Hybrid-CollabSID | 44.43% | 63.59% | +19.16 | 58.31% | N/A | N/A |
 
 ## 3. Sequential Recommenders Across Causal Windows T5..T12 (3-Seed Mean ± Std, ×100)
 
@@ -257,7 +257,7 @@ All models use matched 2-layer causal Transformers (`d_model = 128`, `4` heads, 
 
 ## 5. Limitations, Licensing & Citation
 
-- **Scope & limitations:** Catalog scales (`1.5K-5.5K` items/domain) pair proportionally with codebooks `K ∈ {16, 24}` (`N / K³ ≈ 0.39`) for fast single-GPU reproducibility rather than billion-parameter LLM checkpoints. OpenAlex quarterly sampling sorts by cumulative citations (introducing citation survivorship bias in earlier windows), and all user IDs are pseudonymized keys with zero PII.
+- **Scope & limitations:** Catalog scales (`1.6K-5.5K` items/domain) pair proportionally with codebooks `K ∈ {16, 24}` (`N / K³ ≈ 0.39`) for fast single-GPU reproducibility rather than billion-parameter LLM checkpoints. OpenAlex quarterly sampling sorts by cumulative citations (introducing citation survivorship bias in earlier windows), and all user IDs are pseudonymized keys with zero PII.
 - **License:** Code and evaluation harness under **MIT**; curated splits, precomputed `BAAI/bge-small-en-v1.5` embeddings, and reference SIDs under **CC BY 4.0** (upstream: RentTheRunway `CC BY 4.0`, IMDb academic release `CC BY 4.0`, OpenAlex `CC0-1.0`).
 
 ```bibtex

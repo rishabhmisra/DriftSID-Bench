@@ -51,11 +51,11 @@ plt.rcParams.update({
     "axes.facecolor": "#FFFFFF",
     "savefig.facecolor": "#FFFFFF",
     "axes.edgecolor": "#000000",
-    "axes.linewidth": 0.95,
+    "axes.linewidth": 1.0,
     "axes.axisbelow": True,
-    "grid.color": "#E2E8F0",
+    "grid.color": "#CBD5E1",
     "grid.linestyle": "--",
-    "grid.linewidth": 0.7,
+    "grid.linewidth": 0.65,
     "font.family": "sans-serif",
     "font.sans-serif": ["Arial", "Helvetica", "DejaVu Sans"],
     "mathtext.default": "regular",
@@ -63,16 +63,16 @@ plt.rcParams.update({
     "axes.labelcolor": "#000000",
     "xtick.color": "#000000",
     "ytick.color": "#000000",
-    "font.size": 10.2,
-    "axes.titlesize": 11.0,
+    "font.size": 10.8,
+    "axes.titlesize": 11.6,
     "axes.titleweight": "normal",
-    "axes.labelsize": 10.2,
-    "xtick.labelsize": 9.4,
-    "ytick.labelsize": 9.4,
+    "axes.labelsize": 10.8,
+    "xtick.labelsize": 10.0,
+    "ytick.labelsize": 10.0,
     "legend.frameon": True,
     "legend.facecolor": "#FFFFFF",
     "legend.edgecolor": "#000000",
-    "legend.fontsize": 9.1,
+    "legend.fontsize": 9.8,
     "pdf.fonttype": 42,
     "ps.fonttype": 42,
     "svg.fonttype": "none",
@@ -99,14 +99,14 @@ def save_all_formats(fig, stem: str):
 
 def plot_fig1_codebook_drift(p2: dict):
     """3-panel landscape collision drift trajectory T4..T12 comparing Frozen-T4 vs Periodic Refit-T8."""
-    fig, axes = plt.subplots(1, 3, figsize=(15.2, 4.35), sharey=False)
+    fig, axes = plt.subplots(1, 3, figsize=(11.4, 3.35), sharey=False)
     windows = list(range(4, 13))
 
     method_specs = [
-        ("rq_kmeans", "RQ-KMeans (frozen T4)", "-", "o", 1.9),
-        ("rq_vae", "RQ-VAE (frozen T4)", "-", "s", 2.1),
-        ("srq_vae", "SRQ-VAE / SIGER (frozen T4)", "-", "^", 2.4),
-        ("hybrid_sid", "Hybrid Collab-SID (frozen T4)", "-", "D", 2.0),
+        ("rq_kmeans", "RQ-KMeans (frozen T4)", "-", "o", 1.85),
+        ("rq_vae", "RQ-VAE (frozen T4)", "-", "s", 2.0),
+        ("srq_vae", "SRQ-VAE / SIGER (frozen T4)", "-", "^", 2.3),
+        ("hybrid_sid", "Hybrid-CollabSID (frozen T4)", "-", "D", 1.95),
     ]
 
     for ax, dom in zip(axes, DOMAINS):
@@ -116,44 +116,44 @@ def plot_fig1_codebook_drift(p2: dict):
             traj = methods[f"{key}_frozenT4"]["trajectory"]
             ys = [r["cum_collision_pct"] for r in traj]
             all_y.extend(ys)
-            ax.plot(windows, ys, linestyle=ls, marker=mk, markersize=5.0, linewidth=lw,
+            ax.plot(windows, ys, linestyle=ls, marker=mk, markersize=4.8, linewidth=lw,
                     color=PALETTE[key], label=label)
 
-        # Include periodic T8 refit curves for Hybrid Collab-SID (biggest recovery!) and SRQ-VAE
+        # Include periodic T8 refit curves for Hybrid-CollabSID (biggest recovery!) and SRQ-VAE
         for key, short_lbl in [
-            ("hybrid_sid", "Hybrid Collab-SID (refit T8)"),
+            ("hybrid_sid", "Hybrid-CollabSID (refit T8)"),
             ("srq_vae", "SRQ-VAE (refit T8)"),
         ]:
             traj_r = methods[f"{key}_refitT8"]["trajectory"]
             xs_r = [r["window"] for r in traj_r if r["window"] >= 8]
             ys_r = [r["cum_collision_pct"] for r in traj_r if r["window"] >= 8]
             all_y.extend(ys_r)
-            ax.plot(xs_r, ys_r, linestyle="--", marker="x", markersize=5.5, linewidth=1.8,
+            ax.plot(xs_r, ys_r, linestyle="--", marker="x", markersize=5.2, linewidth=1.75,
                     color=PALETTE[key], label=short_lbl)
 
         # Clean round Y-axis ticks (ZLab §5.2)
         y_min = max(0, int(math.floor(min(all_y) / 10.0) * 10))
         y_max = int(math.ceil((max(all_y) + 2.0) / 10.0) * 10)
-        step = 5 if (y_max - y_min) <= 25 else 10
+        step = 10
         ax.set_ylim(y_min, y_max)
         ax.yaxis.set_major_locator(MultipleLocator(step))
 
         ax.axvline(8, color="#000000", linestyle=":", linewidth=1.0)
-        ax.text(8.12, y_min + 0.05 * (y_max - y_min), "T8 refit", fontsize=8.8, color="#000000")
-        ax.set_title(DOMAIN_TITLES[dom], pad=8)
-        ax.set_xlabel("Chronological window (T4 freeze to T12)")
+        ax.text(8.14, y_min + 0.055 * (y_max - y_min), "T8 refit", fontsize=9.4, color="#000000")
+        ax.set_title(DOMAIN_TITLES[dom], pad=7)
+        ax.set_xlabel("Chronological window (T4 to T12)")
         ax.set_xticks(windows)
         ax.set_xticklabels([f"T{w}" for w in windows])
         ax.grid(True)
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
 
-    axes[0].set_ylabel("Cumulative SID collision rate (%)")
+    axes[0].set_ylabel("Cumulative SID collision (%)")
     handles, labels = axes[0].get_legend_handles_labels()
-    leg = fig.legend(handles, labels, loc="lower center", ncol=3, bbox_to_anchor=(0.5, -0.05),
-                     framealpha=1.0, columnspacing=1.6)
-    leg.get_frame().set_linewidth(0.8)
-    plt.tight_layout(rect=[0.0, 0.11, 1.0, 1.0])
+    leg = fig.legend(handles, labels, loc="lower center", ncol=3, bbox_to_anchor=(0.5, -0.04),
+                     framealpha=1.0, columnspacing=1.5)
+    leg.get_frame().set_linewidth(0.85)
+    plt.tight_layout(rect=[0.0, 0.14, 1.0, 1.0])
     save_all_formats(fig, "fig1_codebook_drift")
     plt.close(fig)
 
@@ -230,7 +230,7 @@ def place_non_overlapping_labels(ax, points, x_lim, y_lim):
 
 def plot_fig2_head_vs_cold_pareto(p3: dict):
     """3-panel landscape Head-Repeat NDCG@10 vs Day-0 Cold Recall@10 Pareto frontier (x100 scale, 3-seed std)."""
-    fig, axes = plt.subplots(1, 3, figsize=(15.4, 4.35))
+    fig, axes = plt.subplots(1, 3, figsize=(11.4, 3.25))
     model_order = ["SASRec", "Dense-SASRec", "TIGER-RQ", "SIGER-SRQ", "MTP-Rank", "Hybrid-CollabSID"]
     markers = {
         "SASRec": "X",
@@ -243,39 +243,38 @@ def plot_fig2_head_vs_cold_pareto(p3: dict):
 
     manual_offsets = {
         "fashion": {
-            "Dense-SASRec": (12, 6, "left", "bottom"),
-            "MTP-Rank": (-4, 16, "center", "bottom"),
-            "SASRec": (0, -14, "center", "top"),
-            "Hybrid-CollabSID": (0, 30, "center", "bottom"),
-            "SIGER-SRQ": (-4, -14, "center", "top"),
-            "TIGER-RQ": (4, 16, "center", "bottom"),
+            "Dense-SASRec": (12, 2, "left", "bottom"),
+            "MTP-Rank": (-8, 14, "right", "bottom"),
+            "SASRec": (-2, 34, "center", "bottom"),
+            "Hybrid-CollabSID": (8, 50, "left", "bottom"),
+            "SIGER-SRQ": (-8, 14, "center", "bottom"),
+            "TIGER-RQ": (6, 30, "left", "bottom"),
         },
         "media": {
-            "Dense-SASRec": (12, 8, "left", "bottom"),
-            "MTP-Rank": (0, 14, "center", "bottom"),
-            "Hybrid-CollabSID": (-14, 0, "right", "center"),
-            "TIGER-RQ": (-10, 18, "right", "bottom"),
-            "SIGER-SRQ": (14, 10, "left", "bottom"),
-            "SASRec": (-10, -10, "right", "top"),
+            "Dense-SASRec": (10, -4, "left", "center"),
+            "MTP-Rank": (6, 13, "left", "bottom"),
+            "Hybrid-CollabSID": (-10, -2, "right", "center"),
+            "TIGER-RQ": (-8, 24, "right", "bottom"),
+            "SIGER-SRQ": (10, 18, "left", "bottom"),
+            "SASRec": (8, 4, "left", "bottom"),
         },
         "knowledge": {
-            "Dense-SASRec": (12, 8, "left", "bottom"),
-            "MTP-Rank": (12, 6, "left", "bottom"),
-            "Hybrid-CollabSID": (-14, 8, "right", "bottom"),
-            "TIGER-RQ": (0, 15, "center", "bottom"),
-            "SIGER-SRQ": (12, 8, "left", "bottom"),
-            "SASRec": (-12, 10, "right", "bottom"),
+            "Dense-SASRec": (-12, 2, "right", "center"),
+            "MTP-Rank": (0, 16, "left", "bottom"),
+            "Hybrid-CollabSID": (-12, -4, "right", "center"),
+            "TIGER-RQ": (-6, 15, "center", "bottom"),
+            "SIGER-SRQ": (10, 16, "left", "bottom"),
+            "SASRec": (6, 8, "left", "bottom"),
         },
     }
-    domain_limits = {
-        "fashion": ((0.95, 3.65), (-0.18, 0.82)),
-        "media": ((0.55, 4.35), (-0.52, 3.85)),
-        "knowledge": ((-0.15, 6.35), (-0.22, 2.35)),
+    domain_specs = {
+        "fashion": ((0.65, 3.88), (-0.06, 0.82), [1.0, 1.5, 2.0, 2.5, 3.0, 3.5], [0.0, 0.2, 0.4, 0.6, 0.8]),
+        "media": ((0.55, 4.52), (-0.22, 3.60), [1.0, 2.0, 3.0, 4.0], [0.0, 1.0, 2.0, 3.0]),
+        "knowledge": ((0.0, 6.42), (-0.14, 2.22), [0, 1, 2, 3, 4, 5, 6], [0.0, 0.5, 1.0, 1.5, 2.0]),
     }
 
     for ax, dom in zip(axes, DOMAINS):
         dm = p3[dom]
-        xs, ys = [], []
         pts = []
         for mn in model_order:
             r = dm[mn]
@@ -284,55 +283,45 @@ def plot_fig2_head_vs_cold_pareto(p3: dict):
             y = 100.0 * r["cohorts"]["day0_cold"]["recall10"]
             y_err = 100.0 * r["cohorts"]["day0_cold"]["recall10_std"]
             lat = r["latency_p99_ms"]
-            xs.append(x)
-            ys.append(y)
             ax.errorbar(
                 x, y, xerr=x_err, yerr=y_err, fmt="none",
-                ecolor=PALETTE[mn], elinewidth=0.9, capsize=2.2, zorder=3,
+                ecolor=PALETTE[mn], elinewidth=0.95, capsize=2.2, zorder=3,
             )
             ax.scatter(
-                x, y, s=95, color=PALETTE[mn], marker=markers[mn],
+                x, y, s=78, color=PALETTE[mn], marker=markers[mn],
                 edgecolors="#000000", linewidths=0.8, zorder=4,
             )
             pts.append((mn, x, y, f"{mn}\n({lat:.1f} ms)", PALETTE[mn]))
 
-        if dom in domain_limits:
-            x_lim, y_lim = domain_limits[dom]
-        else:
-            x_span = max(xs) - min(xs) + 0.2
-            y_span = max(ys) - min(ys) + 0.1
-            x_lim = (max(-0.15, min(xs) - 0.28 * x_span), max(xs) + 0.34 * x_span)
-            y_lim = (max(-0.08, min(ys) - 0.24 * y_span), max(ys) + 0.32 * y_span)
+        x_lim, y_lim, x_ticks, y_ticks = domain_specs[dom]
         ax.set_xlim(*x_lim)
         ax.set_ylim(*y_lim)
+        ax.set_xticks(x_ticks)
+        ax.set_yticks(y_ticks)
 
-        if dom in manual_offsets:
-            for mn, x, y, text_str, color in pts:
-                dx, dy, ha, va = manual_offsets[dom][mn]
-                ax.annotate(
-                    text_str,
-                    xy=(x, y),
-                    xytext=(dx, dy),
-                    textcoords="offset points",
-                    ha=ha,
-                    va=va,
-                    fontsize=8.5,
-                    fontweight="normal",
-                    color="#000000",
-                    arrowprops=dict(arrowstyle="-", color="#000000", lw=0.75),
-                    bbox=dict(boxstyle="round,pad=0.22", fc="#FFFFFF", ec=color, lw=1.0),
-                )
-        else:
-            place_non_overlapping_labels(ax, pts, x_lim, y_lim)
+        for mn, x, y, text_str, color in pts:
+            dx, dy, ha, va = manual_offsets[dom][mn]
+            ax.annotate(
+                text_str,
+                xy=(x, y),
+                xytext=(dx, dy),
+                textcoords="offset points",
+                ha=ha,
+                va=va,
+                fontsize=8.6,
+                fontweight="normal",
+                color="#000000",
+                arrowprops=dict(arrowstyle="-", color="#000000", lw=0.75),
+                bbox=dict(boxstyle="round,pad=0.20", fc="#FFFFFF", ec=color, lw=0.95),
+            )
 
-        ax.set_title(DOMAIN_TITLES[dom], pad=8)
+        ax.set_title(DOMAIN_TITLES[dom], pad=7)
         ax.set_xlabel("Head-repeat NDCG@10 (x100)")
         ax.grid(True)
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
 
     axes[0].set_ylabel("Day-0 cold Recall@10 (x100)")
-    # ZLab §1 & §4.3: Direct point labels eliminate redundant bottom color-dot legend!
     plt.tight_layout()
     save_all_formats(fig, "fig2_head_vs_cold_pareto")
     plt.close(fig)
@@ -340,30 +329,28 @@ def plot_fig2_head_vs_cold_pareto(p3: dict):
 
 def plot_fig3_orthogonality_and_latency(p2: dict, p3: dict, t8: dict):
     """3-panel diagnostic row: (a) Residual coupling; (b) T8 codebook mutation vs refresh; (c) P99 decode latency."""
-    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(15.4, 4.25))
-    x = np.arange(len(DOMAINS))
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(12.6, 3.32))
+    x = np.arange(len(DOMAINS)) * 1.26
     dom_short = ["Fashion", "Media", "Knowledge"]
 
     # Panel (a): Mean |cos(e_l, r_{l+1})|
     tok_keys = [("rq_kmeans", "RQ-KMeans"), ("rq_vae", "RQ-VAE (λ=1)"), ("srq_vae", "SRQ-VAE / SIGER")]
-    w1 = 0.25
-    max_orth = 0.0
+    w1 = 0.255
+    s1 = 0.31
     for idx, (tk, lbl) in enumerate(tok_keys):
         vals = [p2[d]["methods"][f"{tk}_frozenT4"]["mean_abs_cos_orth_all"] for d in DOMAINS]
-        max_orth = max(max_orth, max(vals))
-        bars = ax1.bar(x + (idx - 1) * w1, vals, width=w1, color=PALETTE[tk], label=lbl,
-                       edgecolor="#000000", linewidth=0.7)
+        bars = ax1.bar(x + (idx - 1) * s1, vals, width=w1, color=PALETTE[tk], label=lbl,
+                       edgecolor="#000000", linewidth=0.75)
         for b, v in zip(bars, vals):
-            ax1.text(b.get_x() + b.get_width() / 2, v + 0.002, f"{v:.3f}",
-                     ha="center", va="bottom", fontsize=8.8)
+            ax1.text(b.get_x() + b.get_width() / 2, v + 0.004, f"{v:.3f}",
+                     ha="center", va="bottom", fontsize=8.0)
 
     ax1.set_xticks(x)
     ax1.set_xticklabels(dom_short)
-    ax1.set_ylabel(r"Mean residual coupling $|cos(e_l, r_{l+1})|$")
-    ax1.set_title("(a) Scale-aware orthogonal projection", pad=8)
-    y1_top = round(math.ceil((max_orth * 1.28) / 0.02) * 0.02, 2)
-    ax1.set_ylim(0, max(0.10, y1_top))
-    ax1.yaxis.set_major_locator(MultipleLocator(0.02))
+    ax1.set_ylabel(r"Residual coupling $|\cos(e_l, r_{l+1})|$")
+    ax1.set_title("(a) Scale-aware orthogonal projection", pad=7)
+    ax1.set_ylim(0, 0.25)
+    ax1.set_yticks([0.00, 0.05, 0.10, 0.15, 0.20, 0.25])
     ax1.grid(True, axis="y")
     ax1.spines["top"].set_visible(False)
     ax1.spines["right"].set_visible(False)
@@ -371,56 +358,54 @@ def plot_fig3_orthogonality_and_latency(p2: dict, p3: dict, t8: dict):
 
     # Panel (b): T8 Codebook-Mutation Breakage vs Lifecycle Refresh on SIGER-SRQ (T9..T12 Overall NDCG@10 x100)
     reg_specs = [
-        ("frozenT4_code_frozenT4_model", "Frozen code + frozen model", "#7f7f7f"),
-        ("refitT8_code_frozenT4_model", "Refit T8 code + frozen model", "#dc8969"),
-        ("frozenT4_code_retrainT8_model", "Frozen code + retrained T8", "#1b76d2"),
-        ("refitT8_code_retrainT8_model", "Refit T8 code + retrained T8", "#483e8c"),
+        ("frozenT4_code_frozenT4_model", "Frozen T4 code + frozen T4 ranker", "#7f7f7f"),
+        ("refitT8_code_frozenT4_model", "Refit T8 code + frozen T4 ranker", "#dc8969"),
+        ("frozenT4_code_retrainT8_model", "Frozen T4 code + retrained T8 ranker", "#1b76d2"),
+        ("refitT8_code_retrainT8_model", "Refit T8 code + retrained T8 ranker", "#483e8c"),
     ]
-    w2 = 0.19
-    max_n = 0.0
+    w2 = 0.20
+    s2 = 0.25
     for idx, (rk, rlbl, col) in enumerate(reg_specs):
         vals = [100.0 * t8[d]["SIGER-SRQ"][rk]["overall_ndcg10"] for d in DOMAINS]
-        max_n = max(max_n, max(vals))
-        bars = ax2.bar(x + (idx - 1.5) * w2, vals, width=w2, color=col, label=rlbl,
-                       edgecolor="#000000", linewidth=0.7)
+        bars = ax2.bar(x + (idx - 1.5) * s2, vals, width=w2, color=col, label=rlbl,
+                       edgecolor="#000000", linewidth=0.75)
         for b, v in zip(bars, vals):
-            ax2.text(b.get_x() + b.get_width() / 2, v + 0.02 * max(0.5, max_n), f"{v:.2f}",
-                     ha="center", va="bottom", fontsize=8.2)
+            ax2.text(b.get_x() + b.get_width() / 2, v + 0.024, f"{v:.2f}",
+                     ha="center", va="bottom", fontsize=7.6)
 
     ax2.set_xticks(x)
     ax2.set_xticklabels(dom_short)
-    ax2.set_ylabel("T9-T12 overall NDCG@10 (x100)")
-    ax2.set_title("(b) T8 codebook mutation vs. joint refresh", pad=8)
-    ax2.set_ylim(0, max(0.5, max_n * 1.35))
+    ax2.set_ylabel("T9 to T12 overall NDCG@10 (x100)")
+    ax2.set_title("(b) T8 codebook mutation vs. refresh", pad=7)
+    ax2.set_ylim(0, 1.52)
+    ax2.set_yticks([0.0, 0.3, 0.6, 0.9, 1.2, 1.5])
     ax2.grid(True, axis="y")
     ax2.spines["top"].set_visible(False)
     ax2.spines["right"].set_visible(False)
-    ax2.legend(loc="upper left", fontsize=8.1)
+    ax2.legend(loc="upper left", fontsize=8.0)
 
     # Panel (c): Warmed-up Single-Query P99 Decode Latency (ms)
     lat_models = ["SASRec", "Dense-SASRec", "MTP-Rank", "SIGER-SRQ"]
-    w3 = 0.19
-    max_lat = 0.0
+    w3 = 0.20
+    s3 = 0.24
     for idx, mn in enumerate(lat_models):
         vals = [p3[d][mn]["latency_p99_ms"] for d in DOMAINS]
-        max_lat = max(max_lat, max(vals))
-        bars = ax3.bar(x + (idx - 1.5) * w3, vals, width=w3, color=PALETTE[mn], label=mn,
-                       edgecolor="#000000", linewidth=0.7)
+        bars = ax3.bar(x + (idx - 1.5) * s3, vals, width=w3, color=PALETTE[mn], label=mn,
+                       edgecolor="#000000", linewidth=0.75)
         for b, v in zip(bars, vals):
-            ax3.text(b.get_x() + b.get_width() / 2, v + 0.02 * max(1.0, max_lat), f"{v:.1f}",
-                     ha="center", va="bottom", fontsize=8.5)
+            ax3.text(b.get_x() + b.get_width() / 2, v + 0.18, f"{v:.1f}",
+                     ha="center", va="bottom", fontsize=8.2)
 
     ax3.set_xticks(x)
     ax3.set_xticklabels(dom_short)
-    ax3.set_ylabel("Single-query P99 decode latency (ms)")
-    ax3.set_title("(c) Parallel MTP-Rank vs. GPU trie beam search", pad=8)
-    y3_top = int(math.ceil((max_lat * 1.30) / 2.0) * 2)
-    ax3.set_ylim(0, max(4, y3_top))
-    ax3.yaxis.set_major_locator(MultipleLocator(2 if y3_top <= 12 else 4))
+    ax3.set_ylabel("Single-query P99 latency (ms)")
+    ax3.set_title("(c) Parallel MTP-Rank vs. trie beam", pad=7)
+    ax3.set_ylim(0, 10.0)
+    ax3.set_yticks([0, 2, 4, 6, 8, 10])
     ax3.grid(True, axis="y")
     ax3.spines["top"].set_visible(False)
     ax3.spines["right"].set_visible(False)
-    ax3.legend(loc="upper right", fontsize=8.4)
+    ax3.legend(loc="upper right", fontsize=8.8)
 
     plt.tight_layout()
     save_all_formats(fig, "fig3_orthogonality_and_latency")
@@ -555,6 +540,8 @@ def generate_croissant(summary: dict):
         "license": "https://creativecommons.org/licenses/by/4.0/",
         "url": "https://rishabhmisra.github.io/datasets/driftsid-bench/",
         "sameAs": [
+            "https://arxiv.org/abs/2612.42339",
+            "https://doi.org/10.48550/arXiv.2612.42339",
             "https://huggingface.co/datasets/rishabhmisra/driftsid-bench",
             "https://github.com/rishabhmisra/DriftSID-Bench",
             "https://www.kaggle.com/datasets/rmisra/driftsid-bench",
@@ -581,8 +568,13 @@ def generate_croissant(summary: dict):
             "  title={DriftSID-Bench: Measuring Semantic-ID Codebook Drift, Head-vs-Cold Trade-Offs, "
             "and Serving Physics in Generative Recommendation},\n"
             "  author={Misra, Rishabh},\n"
+            "  journal={arXiv preprint arXiv:2612.42339},\n"
             "  year={2026},\n"
-            "  url={https://rishabhmisra.github.io/datasets/driftsid-bench/}\n"
+            "  eprint={2612.42339},\n"
+            "  archivePrefix={arXiv},\n"
+            "  primaryClass={cs.IR},\n"
+            "  doi={10.48550/arXiv.2612.42339},\n"
+            "  url={https://arxiv.org/abs/2612.42339}\n"
             "}"
         ),
         "rai:dataCollection": (
@@ -597,11 +589,11 @@ def generate_croissant(summary: dict):
             "Knowledge citations enforce strict temporal causality (cited_pub_date < citing_pub_date)."
         ),
         "rai:dataUseCases": (
-            "Evaluating Semantic-ID tokenizers (RQ-KMeans, RQ-VAE, SRQ-VAE/SIGER, Hybrid Collab-SID), continuous "
+            "Evaluating Semantic-ID tokenizers (RQ-KMeans, RQ-VAE, SRQ-VAE/SIGER, Hybrid-CollabSID), continuous "
             "dense semantic retrieval (Dense-SASRec), and generative sequential recommenders under multi-year catalog drift."
         ),
         "rai:dataLimitations": (
-            "1) Catalog sizes (1.5K-5.5K items/domain) pair with proportional codebooks K in {16, 24} (N/K^3 ~ 0.38-0.40) "
+            "1) Catalog sizes (1.6K-5.5K items/domain) pair with proportional codebooks K in {16, 24} (N/K^3 ~ 0.38-0.40) "
             "for single-GPU reproducibility rather than billion-parameter foundation checkpoints. "
             "2) OpenAlex quarterly sampling sorts by cumulative citation count, introducing citation survivorship bias in earlier windows. "
             "3) All user identifiers are pseudonymized keys with zero raw PII."
